@@ -5,6 +5,7 @@
   import Icon from './Icon.svelte';
   import { ctxmenu } from '../lib/ctxmenu.svelte.ts';
   import { store } from '../lib/store.svelte.ts';
+  import { tabMenu } from '../lib/tabmenu.ts';
 
   const t = store.t;
   const title = (id: string) => store.notes.find((n) => n.id === id)?.title ?? '…';
@@ -20,17 +21,7 @@
 
   function menu(e: MouseEvent, id: string) {
     e.preventDefault();
-    const i = store.tabs.indexOf(id);
-    const loose = (ids: string[]) => ids.filter((x) => !store.isPinned(x));
-    ctxmenu.show(e.clientX, e.clientY, [
-      { label: store.isPinned(id) ? t('tabUnpin') : t('tabPin'), icon: 'pin', run: () => store.pinTab(id, !store.isPinned(id)) },
-      { sep: true },
-      { label: t('tabClose'), icon: 'close', disabled: store.isPinned(id), run: () => store.closeTabs([id]) },
-      { label: t('tabCloseOthers'), icon: 'close', disabled: loose(store.tabs.filter((x) => x !== id)).length === 0, run: () => { store.currentId = id; store.closeTabs(loose(store.tabs.filter((x) => x !== id))); } },
-      { label: t('tabCloseRight'), icon: 'close', disabled: loose(store.tabs.slice(i + 1)).length === 0, run: () => store.closeTabs(loose(store.tabs.slice(i + 1))) },
-      { sep: true },
-      { label: t('tabCloseAll'), icon: 'close', disabled: loose(store.tabs).length === 0, run: () => store.closeTabs(loose([...store.tabs])) },
-    ]);
+    ctxmenu.show(e.clientX, e.clientY, tabMenu(id));
   }
 </script>
 

@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mmBesar
+//
+// The right-click menu of an open note, the same wherever the open notes are listed (the bar, the side list).
+import type { MenuItem } from './ctxmenu.svelte.ts';
+import { store } from './store.svelte.ts';
+
+export function tabMenu(id: string): MenuItem[] {
+  const t = store.t;
+  const i = store.tabs.indexOf(id);
+  const loose = (ids: string[]) => ids.filter((x) => !store.isPinned(x));
+  return [
+    { label: store.isPinned(id) ? t('tabUnpin') : t('tabPin'), icon: 'pin', run: () => store.pinTab(id, !store.isPinned(id)) },
+    { sep: true },
+    { label: t('tabClose'), icon: 'close', disabled: store.isPinned(id), run: () => store.closeTabs([id]) },
+    { label: t('tabCloseOthers'), icon: 'close', disabled: loose(store.tabs.filter((x) => x !== id)).length === 0, run: () => { store.currentId = id; store.closeTabs(loose(store.tabs.filter((x) => x !== id))); } },
+    { label: t('tabCloseRight'), icon: 'close', disabled: loose(store.tabs.slice(i + 1)).length === 0, run: () => store.closeTabs(loose(store.tabs.slice(i + 1))) },
+    { sep: true },
+    { label: t('tabCloseAll'), icon: 'close', disabled: loose(store.tabs).length === 0, run: () => store.closeTabs(loose([...store.tabs])) },
+  ];
+}

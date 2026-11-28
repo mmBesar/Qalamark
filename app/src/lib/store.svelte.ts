@@ -23,6 +23,7 @@ import { remindersOf, upcoming, type Reminder } from './reminders.ts';
 import { desktopNotify, hasTray } from './tray.ts';
 import { hasNativeReminders, hasWidgets, isChecklist, keepAlive, scheduleNative, takeOpenNote, publishLists, putBackTick, takeTicks, toggleItem, widgetItems } from './widgets.ts';
 import { retarget } from './mdlinks.ts';
+import { cleanLayout, defaultLayout, nudgeModule, placeModule, railModules, type Layout, type ModuleId, type Side, type StatusAt, type TabsAt } from './layout.ts';
 import { deleteStored, readStoredText, syncNoteNow, writeStoredText } from './session.ts';
 
 export type Mode = 'boot' | 'welcome' | 'login' | 'local' | 'server';
@@ -70,6 +71,12 @@ interface Settings {
   centerPage: boolean;
   /** Desktop: the sidebar can be hidden for a clean page. */
   hideSide: boolean;
+  /** Desktop: where the open notes are: a list above the files (side), a bar over the page (top), or a panel of their own. */
+  tabsAt: TabsAt;
+  /** Desktop: where the word count and links sit: in the top bar, in a bar under the page, or nowhere. */
+  statusAt: StatusAt;
+  /** Desktop: the rails, their modules and panels. */
+  layout: Layout;
   /** The editor tool bar: tool ids in order ('sep' is a divider). */
   toolbar: string[];
   /** what a swipe, a tap and a long press do on a task */
@@ -91,7 +98,23 @@ function defaultLang(): Lang {
 }
 
 class Store {
-  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
+  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
+  /** The desktop layout is for a mouse and a roomy screen; phones and tablets keep their own. */
+  desk = $state(false);
+  /** A small window: the panels slide over the page instead of sitting beside it. */
+  small = $state(false);
+  /** In a small window: the panel that is slid out (not remembered). */
+  smallOpen = $state<Side | null>(null);
+  private _media = (() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return null;
+    const d = matchMedia('(hover: hover) and (pointer: fine)');
+    const m = matchMedia('(max-width: 760px)');
+    const sync = () => { this.desk = d.matches; this.small = m.matches; if (!m.matches) this.smallOpen = null; };
+    sync();
+    d.addEventListener('change', sync);
+    m.addEventListener('change', sync);
+    return true;
+  })();
   mode = $state<Mode>('boot');
   serverReachable = $state(false);
   setupNeeded = $state(false);
@@ -158,7 +181,8 @@ class Store {
     const sourceFont = this.s.fontSource.trim() ? q(this.s.fontSource.trim()) : '';
     css.setProperty('--font-size', `${this.s.fontSize}px`);
     css.setProperty('--editor-w', this.s.editorWidth > 0 ? `${this.s.editorWidth}rem` : '100%');
-    css.setProperty('--side-w', `${this.s.sideWidth}px`);
+    css.setProperty('--side-w', `${this.s.layout.startWidth}px`);
+    css.setProperty('--end-w', `${this.s.layout.endWidth}px`);
     css.setProperty('--source-size', `${this.s.sourceSize}px`);
     if (sourceFont) css.setProperty('--source-font', `${sourceFont}, ${ar}, ${named}, ${generic}`);
     else css.removeProperty('--source-font');
@@ -1228,6 +1252,90 @@ class Store {
     this.s.hideSide = !this.s.hideSide;
     this.save();
   }
+
+  // ── desktop layout: rails, modules and panels ──
+  private cleanedLayout = (() => { this.s.layout = cleanLayout(this.s.layout); if (this.s.layout.startWidth === 304 && this.s.sideWidth !== 304) this.s.layout.startWidth = this.s.sideWidth; return true; })();
+  get layout(): Layout {
+    return this.s.layout;
+  }
+  private setLayoutState(l: Layout) {
+    this.s.layout = l;
+    this.s.sideWidth = l.startWidth;
+    this.save();
+    this.applyLayout();
+  }
+  railOf(side: Side): ModuleId[] {
+    return railModules(this.s.layout, side, this.s.tabsAt);
+  }
+  /** Which modules show at all (outline on a rail means the page's own contents pane stays away). */
+  hasModule(id: ModuleId): boolean {
+    return this.desk && (this.railOf('start').includes(id) || this.railOf('end').includes(id));
+  }
+  panelOpen(side: Side): boolean {
+    if (!this.desk) return false;
+    return this.small ? this.smallOpen === side : side === 'start' ? this.s.layout.startOpen : this.s.layout.endOpen;
+  }
+  panelModule(side: Side): ModuleId {
+    return side === 'start' ? this.s.layout.startModule : this.s.layout.endModule;
+  }
+  private setPanel(side: Side, open: boolean, id?: ModuleId) {
+    const l = { ...this.s.layout };
+    if (id) { if (side === 'start') l.startModule = id; else l.endModule = id; }
+    if (this.small) {
+      this.smallOpen = open ? side : this.smallOpen === side ? null : this.smallOpen;
+      if (side === 'start') l.startModule = id ?? l.startModule; else l.endModule = id ?? l.endModule;
+    } else if (side === 'start') l.startOpen = open;
+    else l.endOpen = open;
+    this.setLayoutState(l);
+  }
+  /** A rail icon: open its panel on that module, or fold the panel when that module is already showing. */
+  clickModule(id: ModuleId) {
+    const side = this.s.layout.start.includes(id) ? 'start' : 'end';
+    if (this.panelOpen(side) && this.panelModule(side) === id) this.setPanel(side, false);
+    else this.setPanel(side, true, id);
+  }
+  /** Show a module whatever it takes (a key, the palette): its panel opens on it. */
+  showModule(id: ModuleId) {
+    if (!this.hasModule(id)) return;
+    const side = this.s.layout.start.includes(id) ? 'start' : 'end';
+    this.setPanel(side, true, id);
+  }
+  togglePanel(side: Side) {
+    this.setPanel(side, !this.panelOpen(side));
+  }
+  closeSmallPanel() {
+    this.smallOpen = null;
+  }
+  setPanelWidth(side: Side, px: number) {
+    const l = { ...this.s.layout };
+    if (side === 'start') l.startWidth = Math.round(Math.min(560, Math.max(200, px)));
+    else l.endWidth = Math.round(Math.min(560, Math.max(220, px)));
+    this.setLayoutState(l);
+  }
+  moveModule(id: ModuleId, to: Side | 'hidden', index?: number) {
+    this.setLayoutState(placeModule(this.s.layout, id, to, index));
+  }
+  nudgeModule(id: ModuleId, by: -1 | 1) {
+    this.setLayoutState(nudgeModule(this.s.layout, id, by));
+  }
+  resetLayout() {
+    this.setLayoutState({ ...defaultLayout(), startWidth: 304 });
+  }
+  setTabsAt(v: TabsAt) {
+    this.s.tabsAt = v;
+    // as a panel of its own the open notes get a rail icon: put it on the side that has the files
+    if (v === 'panel' && this.s.layout.hidden.includes('open')) this.s.layout = placeModule(this.s.layout, 'open', 'start', 0);
+    this.save();
+  }
+  setStatusAt(v: StatusAt) {
+    this.s.statusAt = v;
+    this.save();
+  }
+  /** The settings page to open on (the rail's menu goes straight to Layout). */
+  settingsGo = $state<string | null>(null);
+  /** The note's contents, as the editor shows them, for the outline panel. */
+  outline = $state.raw<null | { view: import('@codemirror/view').EditorView; ytext: import('yjs').Text; title: string; readOnly: boolean }>(null);
+  outlineTick = $state(0);
 
   /** Pinned tabs: kept first, small, and left alone by "close others / all". */
   pinned = $state<string[]>(read<string[]>('qm.pinnedTabs', []));

@@ -21,6 +21,10 @@
   import { store } from './lib/store.svelte.ts';
   import ReminderBanner from './components/ReminderBanner.svelte';
   import Toast from './components/Toast.svelte';
+  import Rail from './components/Rail.svelte';
+  import OpenNotes from './components/OpenNotes.svelte';
+  import Toc from './components/Toc.svelte';
+  import type { Side } from './lib/layout.ts';
 
   let drawer = $state(false);
   // Small window: the notes panel is a drawer. The menu button (or Ctrl+\) opens it; clicking away or picking a note closes it;
@@ -118,7 +122,7 @@
   // Swipe the side panel in from the screen edge and out again, following the finger (phones and small windows).
   let prog = $state<number | null>(null); // 0 = closed … 1 = open, while a finger is down
   let sw: { x: number; y: number; w: number; opening: boolean; live: boolean; t: number; toc?: boolean } | null = null;
-  const small = () => matchMedia('(max-width: 760px)').matches;
+  const small = () => !store.desk && matchMedia('(max-width: 760px)').matches;
   const rtl = () => document.documentElement.dir === 'rtl';
   /** Is the finger on something that scrolls sideways (a board, a table, a code block), or on a field? */
   function sideways(target: EventTarget | null): boolean {
@@ -203,6 +207,38 @@
   function endDrag() {
     dragging = false;
   }
+  // the desktop panels: drag the inner edge to change a width (double-click resets it)
+  let gripping = $state<Side | null>(null);
+  function gripMove(e: PointerEvent, side: Side) {
+    if (gripping !== side) return;
+    const r = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    const rtlNow = document.documentElement.dir === 'rtl';
+    const fromStart = side === 'start' ? (rtlNow ? r.right - e.clientX : e.clientX - r.left) : (rtlNow ? e.clientX - r.left : r.right - e.clientX);
+    store.setPanelWidth(side, fromStart);
+  }
+  /** Where the top bars end: a small window's panels start under them, so the tabs and tools stay in view. */
+  function measureTop() {
+    const bar = document.querySelector('main .topbar') ?? document.querySelector('main .tabbar');
+    document.documentElement.style.setProperty('--top', store.desk && bar ? Math.round(bar.getBoundingClientRect().bottom) + 'px' : '0px');
+  }
+  $effect(() => {
+    void store.currentId; void store.mode; void store.zen; void store.smallOpen; void store.desk; void store.s.tabsAt;
+    requestAnimationFrame(measureTop);
+    const ro = new ResizeObserver(measureTop);
+    const m = document.querySelector('main');
+    if (m) ro.observe(m);
+    addEventListener('resize', measureTop);
+    return () => { ro.disconnect(); removeEventListener('resize', measureTop); };
+  });
+  // a panel keeps showing its module while it folds away, so nothing blinks out during the animation
+  let lastShown = $state<Record<Side, string>>({ start: 'files', end: 'outline' });
+  $effect(() => {
+    for (const side of ['start', 'end'] as Side[]) {
+      const id = store.panelModule(side);
+      if (store.railOf(side).includes(id)) lastShown[side] = id;
+      else if (store.railOf(side)[0]) lastShown[side] = store.railOf(side)[0]!;
+    }
+  });
 </script>
 
 {#if store.mode === 'boot'}
@@ -212,7 +248,42 @@
 {:else if store.mode === 'login'}
   <Login />
 {:else}
-  <div class="shell" class:side-off={store.s.hideSide} class:zen={store.zen} class:drawer-open={drawer} class:swiping={prog !== null} style:--p={prog ?? (drawer ? 1 : 0)}>
+  <div class="shell" class:desk={store.desk} class:open-any={store.smallOpen !== null} class:side-off={store.s.hideSide} class:zen={store.zen} class:drawer-open={drawer} class:swiping={prog !== null} style:--p={prog ?? (drawer ? 1 : 0)}>
+    {#snippet panel(side: Side)}
+      {@const mod = lastShown[side]}
+      <div class="panel {side}" class:open={store.panelOpen(side)} class:dragging={gripping === side} data-side={side} inert={!store.panelOpen(side)}>
+        <div class="panel-in">
+          {#if mod === 'files' || mod === 'search' || mod === 'recent'}
+            {#key mod}<Sidebar rail view={mod} onSettings={() => (store.settingsOpen = true)} onPick={() => store.closeSmallPanel()} />{/key}
+          {:else if mod === 'open'}
+            <aside><OpenNotes /></aside>
+          {:else if mod === 'outline'}
+            <aside class="outline-panel">
+              {#if store.outline}
+                {#key store.currentId}<Toc view={store.outline.view} ytext={store.outline.ytext} title={store.outline.title} readOnly={store.outline.readOnly} tick={store.outlineTick} onClose={() => store.togglePanel(side)} />{/key}
+              {:else}
+                <p class="muted pad">{t('pickNote')}</p>
+              {/if}
+            </aside>
+          {/if}
+        </div>
+        <button
+          class="grip"
+          class:drag={gripping === side}
+          aria-label="Resize"
+          tabindex="-1"
+          onpointerdown={(e) => { gripping = side; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+          onpointermove={(e) => gripMove(e, side)}
+          onpointerup={() => (gripping = null)}
+          onpointercancel={() => (gripping = null)}
+          ondblclick={() => store.setPanelWidth(side, side === 'start' ? 304 : 300)}
+        ></button>
+      </div>
+    {/snippet}
+    {#if store.desk}
+      <Rail side="start" onSettings={() => (store.settingsOpen = true)} />
+      {@render panel('start')}
+    {:else}
     <Sidebar onSettings={() => (store.settingsOpen = true)} onPick={() => (drawer = false)} />
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <button
@@ -226,9 +297,10 @@
       onpointercancel={endDrag}
       ondblclick={() => store.setLayout({ sideWidth: 304 })}
     ></button>
-    <button class="scrim" aria-label={t('close')} onclick={() => (drawer = false)}></button>
+    {/if}
+    <button class="scrim" aria-label={t('close')} onclick={() => { drawer = false; store.closeSmallPanel(); }}></button>
     <main>
-      <TabBar />
+      {#if !store.desk || store.s.tabsAt === 'top'}<TabBar />{/if}
       {#if store.current}
         {#key store.current.id + store.mode + store.epoch}
           <Editor note={store.current} onMenu={() => (drawer = true)} />
@@ -242,6 +314,10 @@
         </div>
       {/if}
     </main>
+    {#if store.desk}
+      {@render panel('end')}
+      <Rail side="end" onSettings={() => (store.settingsOpen = true)} />
+    {/if}
   </div>
   {#if store.settingsOpen}
     <SettingsDialog onClose={() => (store.settingsOpen = false)} />
@@ -252,6 +328,6 @@
 <Toast />
 {#if store.quickOpen}<QuickCapture />{/if}
 {#if store.palette}<Palette onSettings={() => (store.settingsOpen = true)} />{/if}
-<svelte:window ontouchstart={swStart} ontouchmove={swMove} ontouchend={swEnd} ontouchcancel={swEnd} oncontextmenu={onContext} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (latinKey(e) === 'p' || latinKey(e) === 'k') && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.palette = !store.palette; } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && latinKey(e) === 'n' && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.quickOpen = true; } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'w' && store.currentId) { e.preventDefault(); store.closeTabs([store.currentId]); } else if ((e.ctrlKey || e.metaKey) && latinKey(e) === '\\' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); if (small()) drawer = !drawer; else store.toggleSide(); } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'z' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); store.toggleZen(); } else if (e.key === 'Escape' && drawer && small() && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { drawer = false; } else if (e.key === 'Escape' && store.zen && !store.palette) { store.zen = false; } else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); store.nextTab(e.shiftKey ? -1 : 1); } }} />
+<svelte:window ontouchstart={swStart} ontouchmove={swMove} ontouchend={swEnd} ontouchcancel={swEnd} oncontextmenu={onContext} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (latinKey(e) === 'p' || latinKey(e) === 'k') && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.palette = !store.palette; } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && latinKey(e) === 'n' && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.quickOpen = true; } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'w' && store.currentId) { e.preventDefault(); store.closeTabs([store.currentId]); } else if ((e.ctrlKey || e.metaKey) && latinKey(e) === '\\' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); if (store.desk) store.togglePanel('start'); else if (small()) drawer = !drawer; else store.toggleSide(); } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'z' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); store.toggleZen(); } else if (e.key === 'Escape' && store.desk && store.smallOpen && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { store.closeSmallPanel(); } else if (e.key === 'Escape' && drawer && small() && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { drawer = false; } else if (e.key === 'Escape' && store.zen && !store.palette) { store.zen = false; } else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); store.nextTab(e.shiftKey ? -1 : 1); } }} />
 <DialogHost />
 <ContextMenu />

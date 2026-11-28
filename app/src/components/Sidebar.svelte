@@ -6,15 +6,16 @@
   import type { NoteMeta } from '../lib/server.ts';
   import { BUILT_IN } from '../lib/templates.ts';
   import Avatar from './Avatar.svelte';
+  import OpenNotes from './OpenNotes.svelte';
   import { ctxmenu, type MenuItem } from '../lib/ctxmenu.svelte.ts';
   import { inShell, onAndroid, vault } from '../lib/vault.ts';
 
-  let { onSettings, onPick }: { onSettings: () => void; onPick: () => void } = $props();
+  let { onSettings, onPick, rail = false, view: viewProp = 'files' }: { onSettings: () => void; onPick: () => void; rail?: boolean; view?: 'files' | 'search' | 'recent' } = $props();
   const t = store.t;
   const byTitle = (a: NoteMeta, b: NoteMeta) => a.title.toLowerCase().localeCompare(b.title.toLowerCase());
   let query = $state('');
   type View = 'files' | 'search' | 'recent';
-  let view = $state<View>('files');
+  let view = $state<View>(viewProp);
   let hits = $state<Array<{ id: string; title: string; snippet: string }>>([]);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
@@ -301,18 +302,22 @@
 </script>
 
 <aside>
+  {#if !rail}
   <header>
     <img src="./icon.svg" alt="" width="28" height="28" />
     <strong>{t('appName')}</strong>
     <span class="grow"></span>
     <button class="icon" aria-label={t('settings')} title={t('settings')} onclick={onSettings}><Icon name="settings" /></button>
   </header>
+  {/if}
 
+  {#if !rail}
   <nav class="views" role="tablist">
     <button role="tab" class:on={view === 'files'} aria-selected={view === 'files'} title={t('viewFiles')} aria-label={t('viewFiles')} onclick={() => (view = 'files')}><Icon name="files" size={17} /></button>
     <button role="tab" class:on={view === 'search'} aria-selected={view === 'search'} title={t('viewSearch')} aria-label={t('viewSearch')} onclick={() => (view = 'search')}><Icon name="search" size={17} /></button>
     <button role="tab" class:on={view === 'recent'} aria-selected={view === 'recent'} title={t('viewRecent')} aria-label={t('viewRecent')} onclick={() => (view = 'recent')}><Icon name="clock" size={17} /></button>
   </nav>
+  {/if}
 
   {#if view === 'files'}
     <div class="actions">
@@ -335,6 +340,8 @@
         <button class="ghost small" type="button" aria-label="Cancel" onclick={() => (asking = null)}><Icon name="close" size={14} /></button>
       </form>
     {/if}
+
+    {#if rail && store.s.tabsAt === 'side'}<OpenNotes section />{/if}
 
     {#if pinnedNotes.length}
       <div class="pinned" aria-label={t('pinned')}>

@@ -95,7 +95,7 @@
       bars = v;
     };
     const onScroll = () => {
-      if (showToc) tocTick++;
+      if (showToc || outlineInPanel) bump();
       if (!mobile) return;
       const y = sc.scrollTop;
       const d = y - last;
@@ -194,16 +194,26 @@
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
-  const toggleContents = () => { if (mobile) store.sheet = 'toc'; else setToc(!showToc); };
+  // on the desktop the contents live in a panel of the layout (when that panel is on a rail); otherwise a pane beside the page
+  const outlineInPanel = $derived(!mobile && store.hasModule('outline'));
+  let paneW = $state(0);
+  const toggleContents = () => { if (mobile) store.sheet = 'toc'; else if (outlineInPanel) store.clickModule('outline'); else setToc(!showToc); };
+  $effect(() => {
+    if (!editorReady || !liveText) return;
+    store.outline = { view: editor.view, ytext: liveText, title: note.title, readOnly };
+    return () => { store.outline = null; };
+  });
   let showToc = $state((() => { try { return localStorage.getItem('qm.toc') === '1'; } catch { return false; } })());
   let tocTick = $state(0);
+  const tocOn = $derived(outlineInPanel ? (store.panelOpen(store.layout.start.includes('outline') ? 'start' : 'end') && store.panelModule(store.layout.start.includes('outline') ? 'start' : 'end') === 'outline') : showToc);
+  const bump = () => { tocTick++; store.outlineTick++; };
   const setToc = (on: boolean) => {
     showToc = on;
     try { localStorage.setItem('qm.toc', on ? '1' : '0'); } catch { /* fine */ }
   };
   const tocExt = [
-    EditorView.updateListener.of((u) => { if (u.docChanged || u.selectionSet || u.transactions.some((tr) => tr.effects.length)) tocTick++; }),
-    EditorView.domEventHandlers({ scroll: () => { if (showToc) tocTick++; } }),
+    EditorView.updateListener.of((u) => { if (u.docChanged || u.selectionSet || u.transactions.some((tr) => tr.effects.length)) bump(); }),
+    EditorView.domEventHandlers({ scroll: () => { if (showToc || outlineInPanel) bump(); } }),
   ];
   function jump(pos: number) {
     if (mode === 'board') setMode('live');
@@ -396,7 +406,7 @@
     const onCmd = (e: Event) => {
       const c = (e as CustomEvent<string>).detail;
       if (c.startsWith('mode:')) setMode(c.slice(5) as ViewMode);
-      else if (c === 'outline') setToc(!showToc);
+      else if (c === 'outline') toggleContents();
     };
     window.addEventListener('qalamark-cmd', onCmd);
     changed();
@@ -672,9 +682,9 @@
   onkeydown={(e) => { if (e.key === 'Escape') menu = false; else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyB' && viewNote) { e.preventDefault(); setMode(mode === 'board' ? 'live' : 'board'); } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyO') { e.preventDefault(); toggleContents(); } }}
 />
 
-<section class="editor-pane" class:mobile class:hide-bars={mobile && !bars && !typing} class:typing={mobile && typing}>
-  <header class="topbar">
-    <button class="icon side-btn" aria-label={t('sidebar')} title="{t('sidebar')} (Ctrl+\\)" onclick={() => (matchMedia('(max-width: 760px)').matches ? onMenu() : store.toggleSide())}><Icon name="sidebar" /></button>
+<section class="editor-pane" bind:clientWidth={paneW} class:mobile class:hide-bars={mobile && !bars && !typing} class:typing={mobile && typing}>
+  <header class="topbar" class:narrowbar={store.desk && paneW > 0 && paneW < 880}>
+    {#if !store.desk}<button class="icon side-btn" aria-label={t('sidebar')} title="{t('sidebar')} (Ctrl+\\)" onclick={() => (matchMedia('(max-width: 760px)').matches ? onMenu() : store.toggleSide())}><Icon name="sidebar" /></button>{/if}
 
     {#if !readOnly && mode !== 'read' && mode !== 'board'}
       <div class="toolbar" role="toolbar" onpointerdown={holdTools} onmousedown={(e) => { if ((e.target as HTMLElement).closest('button')) e.preventDefault(); }}>
@@ -704,6 +714,7 @@
     {/if}
 
     <div class="ctl">
+      {#if store.desk && store.s.statusAt === 'top'}<div class="statbits">{@render bits(false)}</div>{/if}
       <span class="status {status}" title={statusText} role="img" aria-label={statusText}><i></i></span>
       {#if readOnly}<span class="pill">{t('readOnly')}</span>{/if}
       {#if viewNote}
@@ -727,7 +738,7 @@
         <button class:on={mode === 'read'} onclick={() => setMode('read')}>{t('modeRead')}</button>
         <button class:on={mode === 'source'} onclick={() => setMode('source')}>{t('modeSource')}</button>
       </div>
-      <button class="icon tocbtn" class:on={showToc && !mobile} aria-label={t('toc')} title="{t('toc')} · Alt+O" onclick={toggleContents}><Icon name="toc" size={18} /></button>
+      <button class="icon tocbtn" class:on={tocOn && !mobile} aria-label={t('toc')} title="{t('toc')} · Alt+O" onclick={toggleContents}><Icon name="toc" size={18} /></button>
       {#if store.mode === 'server' && note.role === 'owner'}
         <button class="icon sharebtn" aria-label={t('share')} title={t('share')} onclick={() => (sharing = true)}><Icon name="share" size={18} /></button>
       {/if}
@@ -735,7 +746,7 @@
         <button class="icon" aria-label={t('menu')} aria-expanded={menu} onclick={() => (menu = !menu)}><Icon name="more" /></button>
         {#if menu}
           <div class="menu" role="menu" transition:pop|global>
-            <button role="menuitem" onclick={() => { menu = false; setToc(!showToc); }}>{t('toc')}</button>
+            <button role="menuitem" onclick={() => { menu = false; toggleContents(); }}>{t('toc')}</button>
             <button role="menuitem" onclick={() => { menu = false; hist = true; }}>{t('history')}</button>
             <button role="menuitem" onclick={() => { menu = false; store.settingsOpen = true; }}>{t('settings')}</button>
             <button role="menuitem" onclick={() => { menu = false; store.toggleZen(); }}>{t('zen')} · Alt+Z</button>
@@ -785,7 +796,7 @@
       {#if liveText && mode !== 'source' && mode !== 'board'}<Properties ytext={liveText} readOnly={readOnly || mode === 'read'} noteId={note.id} />{/if}
       <div class="cm-host" bind:this={host} onmousedown={focusEnd}></div>
     </div>
-    {#if showToc && editorReady && mode !== 'board'}<Toc view={editor.view} ytext={liveText!} title={note.title} {readOnly} tick={tocTick} onClose={() => setToc(false)} />{/if}
+    {#if showToc && !outlineInPanel && editorReady && mode !== 'board'}<Toc view={editor.view} ytext={liveText!} title={note.title} {readOnly} tick={tocTick} onClose={() => setToc(false)} />{/if}
   </div>
 
   <!-- phones: a floating button for the side panel (the swipe from the left works too) -->
@@ -800,14 +811,12 @@
     <button class="icon" aria-label={t('more')} onclick={() => (store.sheet = 'more')}><Icon name="more" size={22} /></button>
   </div>
 
-  <footer class="statusbar">
-    <span>{t('words', { n: words })}</span>
-    <span class="grow"></span>
-    <button class="link" onclick={() => setToc(!showToc)} aria-pressed={showToc} title={t('toc')}><Icon name="outline" size={14} /> {t('toc')}</button>
+  {#snippet bits(up: boolean)}
+    <span class="words">{t('words', { n: words })}</span>
     <div class="links-wrap">
       <button class="link" onclick={() => ((showLinks = !showLinks), loadLinks())} aria-expanded={showLinks}>↩ {t('backlinks')} ({links.length})</button>
       {#if showLinks}
-        <div class="menu up" transition:pop|global>
+        <div class="menu" class:up transition:pop|global>
           {#each links as l (l.id)}
             <button onclick={() => ((store.currentId = l.id), (showLinks = false))}>{l.title}</button>
           {:else}
@@ -817,7 +826,14 @@
       {/if}
     </div>
     {#if store.mode === 'server' && note.role !== 'owner'}<span>· {t('sharedByOther', { name: note.owner })}</span>{/if}
-  </footer>
+  {/snippet}
+  {#if !store.desk || store.s.statusAt === 'bottom'}
+    <footer class="statusbar">
+      <span class="grow"></span>
+      {#if !outlineInPanel}<button class="link" onclick={toggleContents} aria-pressed={tocOn} title={t('toc')}><Icon name="outline" size={14} /> {t('toc')}</button>{/if}
+      {@render bits(true)}
+    </footer>
+  {/if}
 </section>
 
 {#if mobile && store.sheet === 'tabs'}

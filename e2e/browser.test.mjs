@@ -34,8 +34,11 @@ before(async () => {
 });
 after(async () => { await browser?.close(); proc?.kill(); });
 
+/** Most tests were written when the open notes were a bar over the page; the app now defaults to a list in the side panel, so they ask for the bar. */
+const tabsOnTop = (page) => page.addInitScript(() => { try { const s = JSON.parse(localStorage.getItem('qm.settings') || '{}'); if (!s.tabsAt) { s.tabsAt = 'top'; localStorage.setItem('qm.settings', JSON.stringify(s)); } } catch { /* fine */ } });
 async function newPage(errors) {
   const page = await (await browser.newContext({ viewport: { width: 1100, height: 760 }, permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
+  await tabsOnTop(page);
   page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERR', e.stack); });
   page.on('console', (m) => m.type() === 'error' && !/404|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   return page;
@@ -46,7 +49,7 @@ async function signIn(page, user, pass) {
   await page.fill('input[autocomplete=username]', user);
   await page.fill('input[type=password]', pass);
   await page.click('button.primary');
-  await page.waitForSelector('aside');
+  await page.waitForSelector('aside', { state: 'attached' });
 }
 
 test('write a note with a table, share it, edit it together', async () => {
@@ -249,6 +252,7 @@ test('round 2: folders, templates, properties, MkDocs blocks, pictures, builder,
   assert.match(await page.locator('.qt-builder .qt-preview').innerText(), /^[A-Z] = /);
 
   // Properties: add tags from the panel; the note text gets the front matter.
+  await page.keyboard.press('Escape');
   await page.click('.props-addbtn');
   await page.click('.props-quick >> text=tags');
   await page.fill('.props-grid input', 'work, plan');
@@ -291,7 +295,7 @@ test('round 2: folders, templates, properties, MkDocs blocks, pictures, builder,
   }
 
   // Layout settings: text size reaches the table, the page can be centered.
-  await page.click('aside header button[aria-label="Settings"]');
+  await page.click('.rail button[data-act="settings"]');
   await page.waitForSelector('dialog[open]');
   await page.click('.set-tabs button:has-text("Text and fonts")');
   await page.locator('dialog input[type=range]').first().fill('24');
@@ -333,7 +337,7 @@ test('round 3: code languages, tabbed code, properties by mode, centred page', a
   await page.evaluate(() => { document.documentElement.dataset.page = 'center'; });
   await page.click('button:has-text("Live preview")');
   const box = await page.locator('.cm-content').boundingBox();
-  const side = await page.locator('aside').boundingBox();
+  const side = await page.locator('aside:has(.actions)').boundingBox();
   assert.ok(box.x >= side.x + side.width, 'page stays right of the sidebar');
   const mid = (box.x + box.width / 2 - (side.x + side.width)) / (1300 - (side.x + side.width));
   assert.ok(Math.abs(mid - 0.5) < 0.03, 'page is centred in the writing area');
@@ -390,7 +394,7 @@ test('round 5: quick switcher, text search, today note, outline', async () => {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.pal'), null, { timeout: 3000 });
   // outline jumps
-  await page.click('button:has-text("Contents")');
+  if (!(await page.locator('aside.toc').isVisible())) await page.keyboard.press('Alt+o');
   await page.click('aside.toc button.item:has-text("Second part")');
   await page.keyboard.type('Z');
   assert.match(await page.locator('.cm-line:has-text("Second part")').innerText(), /Z/);
@@ -515,10 +519,10 @@ test('round 7: context menus, long-press, swipe drawer, live tabs, selection, cl
   await page.keyboard.press('Enter');
   await page.waitForSelector('aside li.folder');
   await page.click('aside .actions button[title="Collapse all folders"]').catch(() => {});
-  assert.ok(await page.locator('aside .views button').count() === 3, 'files / search / recent views');
-  await page.click('aside .views button[title="Search"]');
-  assert.ok(await page.locator('aside input.search').isVisible());
-  await page.click('aside .views button[title="Files"]');
+  assert.ok(await page.locator('.rail [data-module="files"]').count() === 1 && await page.locator('.rail [data-module="search"]').count() === 1 && await page.locator('.rail [data-module="recent"]').count() === 1, 'files / search / recent modules');
+  await page.click('.rail [data-module="search"]');
+  await page.waitForSelector('aside input.search', { state: 'visible', timeout: 5000 });
+  await page.click('.rail [data-module="files"]');
   // "/" at the start of a line offers blocks to insert
   await page.click('.cm-content');
   await page.keyboard.press('Control+End');
@@ -937,11 +941,11 @@ test('round 16: focus mode shows only the page (Alt+Z), Escape brings everything
   await page.waitForSelector('.cm-content');
   await page.keyboard.press('Alt+z');
   await page.waitForSelector('.shell.zen');
-  assert.equal(await page.locator('aside').isVisible(), false, 'sidebar hidden in focus mode');
+  assert.equal(await page.locator('aside:has(.actions)').isVisible(), false, 'sidebar hidden in focus mode');
   assert.equal(await page.locator('.statusbar').isVisible(), false, 'status bar hidden');
   await page.keyboard.press('Escape');
   await page.waitForSelector('.shell:not(.zen)');
-  assert.ok(await page.locator('aside').isVisible(), 'sidebar is back');
+  assert.ok(await page.locator('aside:has(.actions)').isVisible(), 'sidebar is back');
   assert.deepEqual(errors, []);
 });
 
@@ -1624,7 +1628,7 @@ test('settings 1: a full page with tabs on a computer; the properties box rememb
   await page.waitForSelector('.cm-content');
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.props-box').count(), 0, 'closed stays closed for this note');
-  await page.click('aside header button[aria-label="Settings"]');
+  await page.click('.rail button[data-act="settings"]');
   await page.waitForSelector('dialog.settings[open] .set-nav');
   await page.waitForTimeout(500);
   const r = await page.evaluate(() => { const d = document.querySelector('dialog.settings').getBoundingClientRect(); return { w: d.width, h: d.height }; });
@@ -1853,9 +1857,9 @@ test('sync 1: a note deleted on one device disappears on the other and does not 
   const [cb, b] = await mk();
   await b.reload();
   await b.waitForSelector('aside >> text=Shared Doomed', { timeout: 8000 });
-  await b.click('aside >> text=Shared Doomed'); // open there as well
+  await b.click('aside .tree >> text=Shared Doomed'); // open there as well
   // delete on A through the app
-  await a.click('aside >> text=Shared Doomed', { button: 'right' });
+  await a.click('aside .tree >> text=Shared Doomed', { button: 'right' });
   await a.click('.ctx >> text=Delete');
   const ok = a.locator('dialog[open] button:has-text("Delete")');
   if (await ok.count()) await ok.last().click();
@@ -1868,7 +1872,7 @@ test('sync 1: a note deleted on one device disappears on the other and does not 
   await a.evaluate(() => window.dispatchEvent(new Event('focus')));
   await b.evaluate(() => window.dispatchEvent(new Event('focus')));
   await a.waitForTimeout(1500);
-  for (const p of [a, b]) assert.ok(!(await p.locator('aside').innerText()).includes('Shared Doomed'), 'stays deleted');
+  for (const p of [a, b]) assert.ok(!(await p.locator('aside:has(.actions)').innerText()).includes('Shared Doomed'), 'stays deleted');
   await ca.close(); await cb.close();
 });
 
@@ -1947,14 +1951,15 @@ test('tools 1: the insert menu shows, bullet and task start an empty item, the b
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('qm.settings') || '{}').toolbar?.includes('numbered') ?? true));
   // contents on the right stays when the left side bar is hidden, and each has its own button
   await page.click('.tocbtn');
-  await page.waitForSelector('aside.toc');
-  await page.click('.side-btn');
-  await page.waitForTimeout(300);
+  await page.waitForSelector('aside.toc', { state: 'visible' });
+  await page.keyboard.press('Control+\\');
+  await page.waitForTimeout(500);
   assert.equal(await page.locator('aside.toc').isVisible(), true, 'the contents stay');
-  assert.equal(await page.locator('.shell > aside').first().isVisible(), false, 'the side bar is hidden');
+  assert.equal(await page.locator('.panel.start').evaluate((e) => e.classList.contains('open')), false, 'the side bar is hidden');
   await page.click('.tocbtn');
-  assert.equal(await page.locator('aside.toc').count(), 0);
-  await page.click('.side-btn');
+  await page.waitForTimeout(500);
+  assert.equal(await page.locator('aside.toc').isVisible(), false);
+  await page.keyboard.press('Control+\\');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -1987,7 +1992,7 @@ test('sync 1: a note made offline reaches the server once, with its text, and th
     await new Promise((r) => setTimeout(r, 500));
   }
   await page.waitForTimeout(3000); // let every refresh path run
-  const rows = await page.$$eval('aside', (els) => els[0].innerText);
+  const rows = await page.$$eval('aside .tree', (els) => els[0].innerText);
   assert.equal((rows.match(/Made offline/g) ?? []).length, 1, 'listed exactly once:\n' + rows);
   assert.match(readFileSync(note('Made offline'), 'utf8'), /written without a connection سَيِّدُ/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem([...Object.keys(localStorage)].find((k) => k.startsWith('qm.outbox')) ?? '') ?? '[]').length), 0, 'nothing left waiting');
@@ -2042,7 +2047,7 @@ test('tray 1: the desktop page of the settings drives the native tray (mocked he
       },
     };
   });
-  await page.click('aside header button[aria-label="Settings"]');
+  await page.click('.rail button[data-act="settings"]');
   await page.waitForSelector('dialog.settings[open] .set-nav');
   await page.click('dialog.settings .set-nav button:has-text("Desktop")');
   await page.waitForSelector('.tray-styles');
@@ -2115,7 +2120,7 @@ test('layout 1: a rule takes one line like in the file, and the table tools add 
   assert.deepEqual(errors, []);
 });
 
-test('panels 1: in a small window the notes panel opens with its button, stays for a right-click menu, closes when you click away', async () => {
+test('panels 1: in a small window the notes panel opens from the rail, sits under the top bar, stays for a right-click menu, closes when you click away', async () => {
   const errors = [];
   const c = await browser.newContext({ viewport: { width: 700, height: 800 } });
   const p = await c.newPage();
@@ -2124,30 +2129,63 @@ test('panels 1: in a small window the notes panel opens with its button, stays f
   await p.waitForSelector('.shell');
   await p.evaluate(() => document.querySelector('aside .actions button').click()); // a note to point at
   await p.waitForSelector('.cm-content');
-  await p.waitForFunction(() => !document.querySelector('.shell.drawer-open'));
-  await p.mouse.move(2, 400); // the edge does nothing any more
   await p.waitForTimeout(500);
-  assert.equal(await p.locator('.shell.drawer-open').count(), 0);
-  await p.click('.topbar .side-btn'); // the button people actually press
-  await p.waitForSelector('.shell.drawer-open');
+  assert.equal(await p.locator('.shell.open-any').count(), 0, 'closed to begin with in a small window');
+  assert.equal(await p.locator('.rail').first().isVisible(), true, 'the rail stays');
+  await p.click('.rail [data-module="files"]');
+  await p.waitForSelector('.shell.open-any');
+  await p.waitForTimeout(400);
+  const pb = await p.locator('.panel.start.open').boundingBox();
+  const tb = await p.locator('main .topbar').boundingBox();
+  assert.ok(pb.y >= tb.y + tb.height - 1, 'the panel sits below the top bar, ' + JSON.stringify({ pb, tb }));
   await p.mouse.click(660, 400);
-  await p.waitForFunction(() => !document.querySelector('.shell.drawer-open'));
+  await p.waitForFunction(() => !document.querySelector('.shell.open-any'));
   assert.equal(await p.evaluate(() => !!document.querySelector('.tb-scroll > .tb-table')), true, 'table tools scroll with the toolbar');
   await p.keyboard.press('Control+\\');
-  await p.waitForSelector('.shell.drawer-open');
+  await p.waitForSelector('.shell.open-any');
   await p.locator('aside .tree .row:not(.folder) .main').first().click({ button: 'right' });
   await p.waitForSelector('.ctx');
   // Android raises its own context-menu event under the finger right after a long press: that must not close the menu
   await p.evaluate(() => document.querySelector('.ctx-scrim').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
   await p.waitForTimeout(300);
   assert.equal(await p.locator('.ctx').count(), 1, 'the menu is still there');
-  await p.waitForTimeout(900); // it stays however long the menu is open
-  assert.equal(await p.locator('.shell.drawer-open').count(), 1);
+  await p.waitForTimeout(900);
+  assert.equal(await p.locator('.shell.open-any').count(), 1);
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('.ctx'));
-  assert.equal(await p.locator('.shell.drawer-open').count(), 1, 'and after the menu is gone');
+  assert.equal(await p.locator('.shell.open-any').count(), 1, 'and after the menu is gone');
   await p.mouse.click(660, 400); // away from the panel
-  await p.waitForFunction(() => !document.querySelector('.shell.drawer-open'));
+  await p.waitForFunction(() => !document.querySelector('.shell.open-any'));
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('layout 2: rails and panels; open notes list on top; modules move and hide from settings; status bar placement', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await p.waitForSelector('.shell.desk');
+  assert.ok(await p.locator('.rail').count() >= 1, 'a rail');
+  await p.click('.rail [data-module="files"]'); // collapse
+  await p.waitForFunction(() => !document.querySelector('.panel.start.open'));
+  await p.click('.rail [data-module="search"]');
+  await p.waitForSelector('.panel.start.open aside input.search', { state: 'visible' });
+  await p.click('.rail [data-module="files"]');
+  await p.waitForSelector('.panel.start.open aside .tree', { state: 'visible' });
+  // the outline lives on the other side and opens from its own rail
+  await p.click('.rail [data-module="outline"]');
+  await p.waitForSelector('.panel.end.open');
+  await p.click('.rail [data-module="outline"]');
+  await p.waitForFunction(() => !document.querySelector('.panel.end.open'));
+  // settings: the layout page lists the modules
+  await p.click('.rail button[data-act="settings"]');
+  await p.waitForSelector('[role=tab]');
+  await p.locator('[role=tab]:has-text("Layout")').click();
+  await p.waitForSelector('.lay-row');
+  assert.ok(await p.locator('.lay-row').count() === 4, 'every module but the open-notes list has a row');
+  await p.keyboard.press('Escape');
   assert.deepEqual(errors, []);
   await c.close();
 });
@@ -2192,6 +2230,7 @@ test('notif 1: a tapped reminder notification opens ITS note (Android bridge), e
   const errors = [];
   const c = await browser.newContext({ viewport: { width: 1100, height: 760 } });
   const p = await c.newPage();
+  await tabsOnTop(p);
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript(() => {
     window.__sched = [];
@@ -2214,4 +2253,26 @@ test('notif 1: a tapped reminder notification opens ITS note (Android bridge), e
   await p.reload();
   await p.waitForFunction(active, null, { timeout: 20000 });
   assert.deepEqual(errors, []);
+});
+
+test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
+  const dir = process.env.SHOTS;
+  for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false]]) {
+    const c = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+    const p = await c.newPage();
+    await signIn(p, 'alice', 'alice-password');
+    await p.waitForSelector('.shell.desk');
+    if (rtl) await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('qm.settings')); s.lang = 'ar'; localStorage.setItem('qm.settings', JSON.stringify(s)); });
+    if (rtl) await p.reload();
+    await p.waitForSelector('.shell.desk');
+    await p.evaluate(() => document.querySelector('aside .actions button')?.click());
+    await p.waitForTimeout(500);
+    await p.click('.cm-content').catch(() => {});
+    await p.keyboard.insertText('# عنوان Title\n\nبعض الكلمات words\n\n## Second\n\nmore').catch(() => {});
+    if (outline) await p.click('.rail [data-module="outline"]').catch(() => {});
+    if (name === 'small') await p.click('.rail [data-module="files"]').catch(() => {});
+    await p.waitForTimeout(700);
+    await p.screenshot({ path: join(dir, name + '.png') });
+    await c.close();
+  }
 });

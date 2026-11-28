@@ -13,6 +13,7 @@
   import FontPicker from './FontPicker.svelte';
   import { onMount } from 'svelte';
   import { store, type Theme } from '../lib/store.svelte.ts';
+  import { MODULES, MODULE_IDS, sideOf, type ModuleId } from '../lib/layout.ts';
   import { ACCENTS, PALETTES, THEME_LIST, themeName } from '../lib/theme.ts';
 
   import type { TaskAction } from '../lib/gestures.ts';
@@ -20,6 +21,7 @@
   const ACT: TaskAction[] = ['tick', 'edit', 'delete', 'menu', 'none'];
   const tabs = $derived([
     { id: 'look', icon: 'sun', label: 'setLook' },
+    ...(store.desk ? [{ id: 'layout', icon: 'sidebar', label: 'setLayoutTab' }] : []),
     { id: 'text', icon: 'type', label: 'setText' },
     { id: 'tasks', icon: 'check-box', label: 'setTasks' },
     ...(store.vaultPath ? [{ id: 'notes', icon: 'folder', label: 'notesFolder' }] : []),
@@ -27,7 +29,11 @@
     { id: 'account', icon: 'user', label: 'setAccount' },
     ...(store.mode === 'server' && store.s.admin ? [{ id: 'people', icon: 'users', label: 'users' }] : []),
   ]);
-  let tab = $state('look');
+  let tab = $state(store.settingsGo ?? 'look');
+  store.settingsGo = null;
+  const physical = (side: 'start' | 'end') => ((side === 'start') !== (document.documentElement.dir === 'rtl') ? store.t('layLeft') : store.t('layRight'));
+  const sideOptions = $derived([{ value: 'start', label: physical('start') }, { value: 'end', label: physical('end') }, { value: 'hidden', label: store.t('layHidden') }]);
+  const layoutMods = $derived(MODULE_IDS.filter((id) => id !== 'open' || store.s.tabsAt === 'panel'));
   // the system tray (desktop app): the native side keeps the choices
   let tray = $state<TrayConfig | null>(null);
   let trayShown = $state(true);
@@ -204,6 +210,41 @@
     {/each}
   </div>
 
+          </div>
+        {:else if tab === 'layout'}
+          <div class="set-card">
+            <h3>{t('openNotes')}</h3>
+            <p class="muted small">{t('layTabsHelp')}</p>
+            <div class="choices" role="radiogroup" aria-label={t('openNotes')}>
+              {#each [['side', 'layTabsSide'], ['top', 'layTabsTop'], ['panel', 'layTabsPanel']] as [v, k] (v)}
+                <button type="button" role="radio" aria-checked={store.s.tabsAt === v} class:on={store.s.tabsAt === v} onclick={() => store.setTabsAt(v as 'side' | 'top' | 'panel')}>{t(k as never)}</button>
+              {/each}
+            </div>
+          </div>
+          <div class="set-card">
+            <h3>{t('layPanels')}</h3>
+            <p class="muted small">{t('layPanelsHelp')}</p>
+            {#each layoutMods as id (id)}
+              {@const where = sideOf(store.layout, id)}
+              <div class="lay-row">
+                <span class="lay-ico"><Icon name={MODULES[id].icon} size={18} /></span>
+                <span class="lay-name">{t(MODULES[id].label as never)}</span>
+                <Select value={where} options={sideOptions} onchange={(v) => store.moveModule(id as ModuleId, v as 'start' | 'end' | 'hidden')} />
+                <button type="button" class="icon" aria-label={t('layUp')} title={t('layUp')} disabled={where === 'hidden'} onclick={() => store.nudgeModule(id as ModuleId, -1)}>↑</button>
+                <button type="button" class="icon" aria-label={t('layDown')} title={t('layDown')} disabled={where === 'hidden'} onclick={() => store.nudgeModule(id as ModuleId, 1)}>↓</button>
+              </div>
+            {/each}
+          </div>
+          <div class="set-card">
+            <h3>{t('layStatus')}</h3>
+            <div class="choices" role="radiogroup" aria-label={t('layStatus')}>
+              {#each [['top', 'layStatusTop'], ['bottom', 'layStatusBottom'], ['hidden', 'layStatusHidden']] as [v, k] (v)}
+                <button type="button" role="radio" aria-checked={store.s.statusAt === v} class:on={store.s.statusAt === v} onclick={() => store.setStatusAt(v as 'top' | 'bottom' | 'hidden')}>{t(k as never)}</button>
+              {/each}
+            </div>
+          </div>
+          <div class="set-card">
+            <div class="row"><button type="button" onclick={() => store.resetLayout()}>{t('layReset')}</button></div>
           </div>
         {:else if tab === 'text'}
           <div class="set-card">

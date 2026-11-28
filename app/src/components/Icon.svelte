@@ -64,6 +64,7 @@
     quote: 'M7 7h4v5a4 4 0 0 1-4 4M15 7h4v5a4 4 0 0 1-4 4',
     link: 'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1',
     table: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14',
+    tabs: 'M3 19V6h6l2 3h10v10zM3 9h8',
     'row-add': 'M3 4h18v9H3zM3 8.5h18M12 16v5M9.5 18.5h5',
     'col-add': 'M3 3h9v18H3zM7.5 3v18M15 12h6M18 9v6',
     'row-del': 'M3 4h18v9H3zM3 8.5h18M9.5 18.5h5',

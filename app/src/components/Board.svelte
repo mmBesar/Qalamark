@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Copyright (C) 2026 mmBesar -->
 <script lang="ts">
+  import { openUrl } from '../lib/openurl.ts';
   // The Kanban view of a note. It only ever edits the note's text (columns = ## headings,
   // cards = task lines), so the file stays plain Markdown.
   import type { Text as YText } from 'yjs';
@@ -317,7 +318,7 @@
                 <div class="label" role="button" tabindex="0" class:ro={readOnly}
                   onclick={(e) => {
                     const a = (e.target as HTMLElement).closest('[data-target]') as HTMLElement | null;
-                    if (a) { e.preventDefault(); a.dataset.kind === 'url' ? window.open(a.dataset.target, '_blank', 'noopener') : void store.openLink(a.dataset.target!, noteId); return; }
+                    if (a) { e.preventDefault(); a.dataset.kind === 'url' ? void openUrl(a.dataset.target!) : void store.openLink(a.dataset.target!, noteId); return; }
                     if (!readOnly) editing = { c, i };
                   }}
                   onkeydown={(e) => { if (e.key === 'Enter' && !readOnly) editing = { c, i }; }}>

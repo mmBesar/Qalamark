@@ -3,6 +3,7 @@
 <script lang="ts">
   import { latinKey } from './lib/keys.ts';
   import { onMount, untrack } from 'svelte';
+  import { openUrl, isWebAddress } from './lib/openurl.ts';
   import { hasTray, listenNotify, listenTray, trayRefresh } from './lib/tray.ts';
   import Editor from './components/Editor.svelte';
   import Login from './components/Login.svelte';
@@ -38,6 +39,21 @@
     untrack(() => { store.widgetKick(); store.remindKick(); store.applyWantOpen(); });
   });
   // the tray menu's "New note" and "Settings", and its words in the app's language
+  // A web address in a rendered page (reading mode, tables, the properties box) opens in the person's own browser,
+  // never inside the app. The editor's own links are handled by the editor (it needs Ctrl/Cmd to tell them from editing).
+  onMount(() => {
+    const onLink = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0) return;
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!a || a.closest('.cm-editor')) return;
+      const href = a.getAttribute('href') ?? '';
+      if (!isWebAddress(href)) return;
+      e.preventDefault();
+      void openUrl(href);
+    };
+    document.addEventListener('click', onLink);
+    return () => document.removeEventListener('click', onLink);
+  });
   onMount(() => {
     if (!hasTray()) return;
     let off = () => {};

@@ -190,32 +190,68 @@ fn vault_mkdir(app: AppHandle, folder: String) -> Result<(), String> {
     vault::mkdir(&root(&app), &folder).map_err(err)
 }
 
+/// Start a program for the user (a browser, a file manager) and let it go. The app may run from an AppImage, whose own library
+/// paths would break the system's programs, so they are cleared first. Answers whether it could be started.
+#[cfg(not(target_os = "android"))]
+fn launch(program: &str, args: &[&str]) -> bool {
+    use std::process::{Command, Stdio};
+    let mut c = Command::new(program);
+    c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    for k in ["LD_LIBRARY_PATH", "LD_PRELOAD", "PYTHONHOME", "PYTHONPATH", "GDK_PIXBUF_MODULE_FILE", "GIO_EXTRA_MODULES", "GTK_PATH", "GTK_EXE_PREFIX", "GTK_IM_MODULE_FILE", "QT_PLUGIN_PATH", "PERLLIB"] {
+        c.env_remove(k);
+    }
+    match c.spawn() {
+        Ok(mut child) => {
+            std::thread::spawn(move || { let _ = child.wait(); });
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+/// Open a web address (or mail link) in the default browser.
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    let ok = ["http://", "https://", "mailto:"].iter().any(|p| url.to_ascii_lowercase().starts_with(p));
+    if !ok { return Err("only web and mail addresses can be opened".into()); }
+    #[cfg(target_os = "linux")]
+    let done = launch("xdg-open", &[&url]) || launch("gio", &["open", &url]) || launch("sensible-browser", &[&url]) || launch("firefox", &[&url]);
+    #[cfg(target_os = "macos")]
+    let done = launch("open", &[&url]);
+    #[cfg(target_os = "windows")]
+    let done = launch("cmd", &["/C", "start", "", &url]);
+    #[cfg(target_os = "android")]
+    let done = false;
+    if done { Ok(()) } else { Err("no browser could be started".into()) }
+}
+
 /// Show a note or folder in the system file manager (Linux: select it when the manager supports it).
 #[tauri::command]
 fn vault_reveal(app: AppHandle, path: String) -> Result<(), String> {
-    #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-    use std::process::Command;
     let target = vault::resolve(&root(&app), &path).map_err(err)?;
     let target = if target.exists() { target } else { root(&app) };
     #[cfg(target_os = "linux")]
     {
+        use std::process::Command;
         let uri = format!("file://{}", target.display());
-        let shown = Command::new("dbus-send")
-            .args(["--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems"])
+        let mut dbus = Command::new("dbus-send");
+        dbus.args(["--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1.ShowItems"])
             .arg(format!("array:string:{uri}"))
-            .arg("string:")
-            .output()
-            .map(|o| o.status.success())
-            .unwrap_or(false);
+            .arg("string:");
+        for k in ["LD_LIBRARY_PATH", "LD_PRELOAD"] { dbus.env_remove(k); }
+        let shown = dbus.output().map(|o| o.status.success()).unwrap_or(false);
         if !shown {
             let dir = if target.is_dir() { target.clone() } else { target.parent().map(|p| p.to_path_buf()).unwrap_or(target.clone()) };
-            Command::new("xdg-open").arg(dir).spawn().map_err(err)?;
+            let d = dir.to_string_lossy().to_string();
+            if !(launch("xdg-open", &[&d]) || launch("gio", &["open", &d]) || launch("nautilus", &[&d]) || launch("dolphin", &[&d]) || launch("thunar", &[&d]) || launch("nemo", &[&d]) || launch("pcmanfm", &[&d])) {
+                return Err("no file manager could be started".into());
+            }
         }
     }
     #[cfg(target_os = "macos")]
-    Command::new("open").arg("-R").arg(&target).spawn().map_err(err)?;
+    std::process::Command::new("open").arg("-R").arg(&target).spawn().map_err(err)?;
     #[cfg(target_os = "windows")]
-    Command::new("explorer").arg(format!("/select,{}", target.display())).spawn().map_err(err)?;
+    std::process::Command::new("explorer").arg(format!("/select,{}", target.display())).spawn().map_err(err)?;
     #[cfg(target_os = "android")]
     let _ = target;
     Ok(())
@@ -368,8 +404,8 @@ pub fn run() {
             _ => {}
         });
     #[cfg(desktop)]
-    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, save_file_as, notify, vault_trash, vault_rename, vault_mkdir, vault_reveal, tls_probe, system_fonts, system_colors, net_check, net_bridge, tray::tray_get, tray::tray_set, tray::tray_ok]);
+    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, save_file_as, notify, vault_trash, vault_rename, vault_mkdir, vault_reveal, open_url, tls_probe, system_fonts, system_colors, net_check, net_bridge, tray::tray_get, tray::tray_set, tray::tray_ok]);
     #[cfg(not(desktop))]
-    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, vault_trash, vault_rename, vault_mkdir, vault_reveal, tls_probe, system_fonts, system_colors, net_check, net_bridge]);
+    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, vault_trash, vault_rename, vault_mkdir, vault_reveal, open_url, tls_probe, system_fonts, system_colors, net_check, net_bridge]);
     builder.run(tauri::generate_context!()).expect("error while running Qalamark");
 }

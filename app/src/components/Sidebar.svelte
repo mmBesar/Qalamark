@@ -208,7 +208,7 @@
     ...(mine(n)
       ? [{ label: t('moveTo'), icon: 'folder-open', children: targets().map((f) => ({ label: f || t('topLevel'), icon: 'folder', disabled: f === (n.folder ?? ''), run: () => run(() => store.moveNote(n.id, f)) })) }]
       : []),
-    ...(canReveal() && n.vp ? [{ label: t('revealInFiles'), icon: 'external', run: () => vault.reveal(n.vp!) }] : []),
+    ...(canReveal() && n.vp ? [{ label: t('revealInFiles'), icon: 'external', run: () => void vault.reveal(n.vp!).catch((e) => store.say(String(e))) }] : []),
     { sep: true },
     { label: t('delete'), icon: 'trash', danger: true, run: () => run(() => store.deleteNote(n.id)) },
   ];
@@ -219,7 +219,7 @@
     { sep: true },
     { label: t('rename'), icon: 'edit', run: () => ask(t('rename'), path, (v) => store.renameFolder(path, v)) },
     { label: t('moveTo'), icon: 'folder-open', children: targets(path).map((f) => ({ label: f || t('topLevel'), icon: 'folder', disabled: f === parentOf(path), run: () => run(() => store.renameFolder(path, (f ? f + '/' : '') + nameOf(path))) })) },
-    ...(canReveal() ? [{ label: t('revealInFiles'), icon: 'external', run: () => vault.reveal(path) }] : []),
+    ...(canReveal() ? [{ label: t('revealInFiles'), icon: 'external', run: () => void vault.reveal(path).catch((e) => store.say(String(e))) }] : []),
     { sep: true },
     { label: open.includes(path) ? t('collapseAll') : t('expandAll'), icon: open.includes(path) ? 'collapse' : 'expand', run: () => (open.includes(path) ? collapseAll() : expandAll()) },
     { label: t('delete'), icon: 'trash', danger: true, run: () => run(() => store.deleteFolder(path)) },
@@ -231,7 +231,7 @@
     { sep: true },
     { label: t('collapseAll'), icon: 'collapse', run: collapseAll },
     { label: t('expandAll'), icon: 'expand', run: expandAll },
-    ...(canReveal() ? [{ label: t('revealInFiles'), icon: 'external', run: () => vault.reveal('') }] : []),
+    ...(canReveal() ? [{ label: t('revealInFiles'), icon: 'external', run: () => void vault.reveal('').catch((e) => store.say(String(e))) }] : []),
   ];
 
   function collapseAll() {

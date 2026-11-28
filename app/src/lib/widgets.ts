@@ -15,6 +15,7 @@ interface Bridge {
   scheduleReminders?(json: string): void;
   takeOpen?(): string;
   savePdf?(b64: string, name: string): string;
+  openUrl?(url: string): boolean;
 }
 const bridge = (): Bridge | undefined => (typeof window === 'undefined' ? undefined : (window as unknown as { QalamarkAndroid?: Bridge }).QalamarkAndroid);
 export const hasWidgets = (): boolean => !!bridge()?.widgetData;

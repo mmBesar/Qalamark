@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Copyright (C) 2026 mmBesar -->
 <script lang="ts">
+  import { openUrl } from '../lib/openurl.ts';
   // The checklist view of a note: shopping lists, packing lists, routines. Big tap targets, a progress ring,
   // sections that nest by heading level, subtasks, a "done" group, quick add, swipe to tick or remove.
   // It only edits the note's text.
@@ -157,7 +158,7 @@
     if (a) {
       e.preventDefault();
       e.stopPropagation();
-      a.dataset.kind === 'url' ? window.open(a.dataset.target, '_blank', 'noopener') : void store.openLink(a.dataset.target!, noteId);
+      a.dataset.kind === 'url' ? void openUrl(a.dataset.target!) : void store.openLink(a.dataset.target!, noteId);
       return;
     }
     if (readOnly) return;

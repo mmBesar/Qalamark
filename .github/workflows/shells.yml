@@ -204,6 +204,16 @@ jobs:
                   QmPrefs.pushTick(applicationContext, json)
                 }
                 // keep running in the background with a quiet notification
+                // a web address opens in the phone's browser (or the app that handles it)
+                @JavascriptInterface
+                fun openUrl(url: String): Boolean {
+                  return try {
+                    if (!Regex("^(https?|mailto|tel):", RegexOption.IGNORE_CASE).containsMatchIn(url)) return false
+                    startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+                    true
+                  } catch (e: Exception) { false }
+                }
+
                 // a finished PDF goes to the phone's Downloads folder; the answer is the file name, or "" when it did not work
                 @JavascriptInterface
                 fun savePdf(b64: String, name: String): String {

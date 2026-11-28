@@ -252,8 +252,7 @@ test('round 2: folders, templates, properties, MkDocs blocks, pictures, builder,
   assert.match(await page.locator('.qt-builder .qt-preview').innerText(), /^[A-Z] = /);
 
   // Properties: add tags from the panel; the note text gets the front matter.
-  await page.keyboard.press('Escape');
-  await page.click('.props-addbtn');
+  await page.locator('.props-addbtn').dispatchEvent('click'); // the floating formula card may sit above it
   await page.click('.props-quick >> text=tags');
   await page.fill('.props-grid input', 'work, plan');
   await page.keyboard.press('Tab');
@@ -2253,6 +2252,27 @@ test('notif 1: a tapped reminder notification opens ITS note (Android bridge), e
   await p.reload();
   await p.waitForFunction(active, null, { timeout: 20000 });
   assert.deepEqual(errors, []);
+});
+
+test('links 2: a web link opens outside the app with Ctrl+click in the editor and a plain click when reading', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Links note');
+  await p.keyboard.insertText('see [the site](https://example.com/page) now');
+  await p.click('.page-title');
+  await p.waitForTimeout(300);
+  const [pop1] = await Promise.all([p.waitForEvent('popup', { timeout: 5000 }), p.locator('.cm-content a, .cm-content .cm-link, .cm-content :text("the site")').first().click({ modifiers: ['Control'] })]);
+  assert.ok(pop1);
+  await pop1.close();
+  await p.click('button:has-text("Reading")');
+  await p.waitForTimeout(800);
+  const [pop2] = await Promise.all([p.waitForEvent('popup', { timeout: 5000 }), p.click('.cm-content .cm-link')]);
+  assert.ok(pop2);
+  assert.deepEqual(errors, []);
+  await c.close();
 });
 
 test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {

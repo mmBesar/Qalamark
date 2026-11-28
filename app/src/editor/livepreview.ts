@@ -5,6 +5,7 @@
 // The marks (# ** [] etc.) fade away except where the cursor is.
 // Nothing here changes the text itself - only how it is drawn.
 
+import { openUrl } from '../lib/openurl.ts';
 import { readFrontMatter } from '../lib/frontmatter.ts';
 import { noteTarget } from '../lib/mdlinks.ts';
 import { scanBlocks } from './mkdocs.ts';
@@ -528,8 +529,9 @@ const plugin = ViewPlugin.fromClass(
           e.preventDefault();
           return true;
         }
-        if (!mod) return false;
-        window.open(url, '_blank', 'noopener');
+        // reading a note, a plain click follows the link; while editing it takes Ctrl/Cmd so the cursor can still land in it
+        if (!mod && !view.state.readOnly && view.contentDOM.isContentEditable) return false;
+        void openUrl(url);
         e.preventDefault();
         return true;
       },

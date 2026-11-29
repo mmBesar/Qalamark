@@ -1949,13 +1949,13 @@ test('tools 1: the insert menu shows, bullet and task start an empty item, the b
   assert.ok(await page.locator('.toolbar button[title^="Numbered"]').count() === 1, 'the added tool shows');
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('qm.settings') || '{}').toolbar?.includes('numbered') ?? true));
   // contents on the right stays when the left side bar is hidden, and each has its own button
-  await page.click('.tocbtn');
+  await page.click('.rail [data-module="outline"]');
   await page.waitForSelector('aside.toc', { state: 'visible' });
   await page.keyboard.press('Control+\\');
   await page.waitForTimeout(500);
   assert.equal(await page.locator('aside.toc').isVisible(), true, 'the contents stay');
   assert.equal(await page.locator('.panel.start').evaluate((e) => e.classList.contains('open')), false, 'the side bar is hidden');
-  await page.click('.tocbtn');
+  await page.click('.rail [data-module="outline"]');
   await page.waitForTimeout(500);
   assert.equal(await page.locator('aside.toc').isVisible(), false);
   await page.keyboard.press('Control+\\');
@@ -2138,6 +2138,15 @@ test('panels 1: in a small window the notes panel opens from the rail, sits unde
   const tb = await p.locator('main .topbar').boundingBox();
   assert.ok(pb.y >= tb.y + tb.height - 1, 'the panel sits below the top bar, ' + JSON.stringify({ pb, tb }));
   await p.mouse.click(660, 400);
+  await p.waitForFunction(() => !document.querySelector('.shell.open-any'));
+  // the contents panel on the other side behaves the same way
+  assert.equal(await p.locator('.tocbtn').count(), 0, 'one contents button, on the rail');
+  await p.click('.rail [data-module="outline"]');
+  await p.waitForSelector('.panel.end.open');
+  await p.waitForTimeout(400);
+  const ob = await p.locator('.panel.end.open').boundingBox();
+  assert.ok(ob.y >= tb.y + tb.height - 1, 'the contents panel sits below the top bar');
+  await p.mouse.click(60, 600);
   await p.waitForFunction(() => !document.querySelector('.shell.open-any'));
   assert.equal(await p.evaluate(() => !!document.querySelector('.tb-scroll > .tb-table')), true, 'table tools scroll with the toolbar');
   await p.keyboard.press('Control+\\');
@@ -2346,7 +2355,7 @@ test('pictures 3: |width sets the size, dragging the corner writes it', async ()
 
 test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
   const dir = process.env.SHOTS;
-  for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false]]) {
+  for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false], ['small2', { width: 700, height: 720 }, false, false]]) {
     const c = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
     const p = await c.newPage();
     await signIn(p, 'alice', 'alice-password');
@@ -2360,6 +2369,7 @@ test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
     await p.keyboard.insertText('# عنوان Title\n\nبعض الكلمات words\n\n## Second\n\n- parent\n  - child\n\nmore').catch(() => {});
     if (outline) await p.click('.rail [data-module="outline"]').catch(() => {});
     if (name === 'small') await p.click('.rail [data-module="files"]').catch(() => {});
+    if (name === 'small2') await p.click('.rail [data-module="outline"]').catch(() => {});
     await p.waitForTimeout(700);
     await p.screenshot({ path: join(dir, name + '.png') });
     await c.close();

@@ -184,6 +184,9 @@ class TableWidget extends WidgetType {
     const run = (next: string) => applyDiff(view, mdNow(), next);
 
     const root = el('div', 'qt');
+    // The table sits inside the editable text: without this Android spends the first tap on the text around the cell
+    // (raising the keyboard) and only the second reaches the cell.
+    root.contentEditable = 'false';
     root.dataset.index = String(index);
     const scroll = el('div', 'qt-scroll');
     const table = el('table');
@@ -274,6 +277,11 @@ class TableWidget extends WidgetType {
           }
         });
         cell.append(input);
+        cell.addEventListener('pointerup', (ev) => {
+          if (ev.target === input || readOnly) return;
+          if ((ev.target as Element).closest?.('button, a')) return;
+          input.focus();
+        });
         // Not editing: show the cell drawn (bold, code, links ...). Editing shows the plain text.
         const nodes = f ? [] : parseInline(shown);
         if (hasInline(nodes)) {

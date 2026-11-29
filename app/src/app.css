@@ -2403,3 +2403,25 @@ dialog.pdf-dlg.wide { width: min(1080px, 97vw); max-width: 97vw; }
 .outline-panel aside.toc { width: 100%; flex: 1 1 auto; border-inline-start: 0; background: transparent; box-shadow: none; position: static; }
 .topbar.narrowbar { grid-template-rows: auto auto; }
 .topbar.narrowbar .toolbar { grid-row: 2; grid-column: 1 / -1; justify-self: stretch; overflow-x: auto; }
+
+/* fold arrows (Live preview and Reading): a slim strip beside the text; how they show is the "Fold arrows" setting */
+.cm-editor:not(.cm-source) .cm-gutters { background: transparent; border: 0; color: var(--muted, inherit); }
+.cm-editor:not(.cm-source) .cm-foldGutter { width: 20px; }
+.cm-editor:not(.cm-source) .cm-foldGutter .cm-gutterElement { display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.qm-fold { display: inline-flex; opacity: 0; transition: opacity 0.16s ease, transform 0.16s ease; transform: rotate(90deg); color: var(--muted, currentColor); }
+.qm-fold.folded { opacity: 0.75; transform: rotate(0deg); }
+[dir='rtl'] .qm-fold.folded, .cm-editor[dir='rtl'] .qm-fold.folded { transform: rotate(180deg); }
+:root[data-fold-arrows='always'] .qm-fold { opacity: 0.4; }
+:root[data-fold-arrows='always'] .qm-fold.folded { opacity: 0.85; }
+:root[data-fold-arrows='hover'] .cm-editor:hover .qm-fold:not(.folded) { opacity: 0.3; }
+:root[data-fold-arrows='hover'] .cm-foldGutter .cm-gutterElement:hover .qm-fold { opacity: 1; }
+:root[data-fold-arrows='off'] .cm-editor:not(.cm-source) .cm-foldGutter { display: none; }
+:root[data-fold-arrows='off'] .cm-editor:not(.cm-source) .cm-gutters { display: none; }
+
+/* pictures: a corner to drag, sized by the `|300` in the picture's text */
+.cm-picture { position: relative; display: inline-block; max-width: 100%; }
+.cm-picture img { max-width: 100%; height: auto; display: block; }
+.cm-picture-grip { position: absolute; inset-block-end: 4px; inset-inline-end: 4px; width: 16px; height: 16px; border-radius: 5px; background: var(--accent); opacity: 0; cursor: ew-resize; touch-action: none; transition: opacity 0.16s ease; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+.cm-picture:hover .cm-picture-grip, .cm-picture.sizing .cm-picture-grip { opacity: 0.9; }
+@media (hover: none) { .cm-picture-grip { opacity: 0.8; width: 22px; height: 22px; } }
+.cm-picture img[style*='width'] { max-height: none; }

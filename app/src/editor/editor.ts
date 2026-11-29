@@ -8,6 +8,7 @@ import { copyLineDown, copyLineUp, defaultKeymap, deleteLine, indentLess, indent
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { codeStyle } from './codestyle.ts';
 import { findLanguage } from './langs.ts';
+import { foldArrows, onFoldChange } from './folding.ts';
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { findNext, findPrevious, gotoLine, highlightSelectionMatches, searchKeymap, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { Compartment, EditorSelection, Prec, EditorState, type Extension, type Range } from '@codemirror/state';
@@ -99,6 +100,8 @@ export interface EditorOptions {
   images?: ImageHooks;
   /** More CodeMirror extensions (the page uses this to follow the cursor and scrolling). */
   extra?: Extension[];
+  /** Called when a section is folded or unfolded. */
+  onFold?: (view: EditorView) => void;
   /** Lets a ```base block list your notes by their properties. */
   base?: BaseHooks;
   /** The “/” insert menu: what to offer (typed at the start of a line). */
@@ -510,7 +513,7 @@ export function createEditor(o: EditorOptions): Editor {
     const locked = o.readOnly || mode === 'read';
     const common = [EditorState.readOnly.of(locked), EditorView.editable.of(!o.readOnly && mode !== 'read')];
     if (mode === 'source') return [common, syntaxHighlighting(sourceStyle), plainFrontMatter, vscodeEditing, EditorView.editorAttributes.of({ class: 'cm-source' })];
-    return [common, livePreview, mkdocsBlocks, codeTitles, tables, ...bases, readingMode.of(mode === 'read'), ...(o.images ? [pictures(o.images)] : [])];
+    return [common, livePreview, foldArrows, mkdocsBlocks, codeTitles, tables, ...bases, readingMode.of(mode === 'read'), ...(o.images ? [pictures(o.images)] : [])];
   };
   const selDraw = new Compartment();
   const fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches && !/Android/i.test(navigator.userAgent);
@@ -576,6 +579,7 @@ export function createEditor(o: EditorOptions): Editor {
     }),
     codeFolding({ placeholderText: '⋯' }),
     ...(o.extra ?? []),
+    ...(o.onFold ? [onFoldChange(o.onFold)] : []),
     EditorView.lineWrapping,
     // on a phone the bars float over the text: keep the cursor clear of them
     EditorView.scrollMargins.of(() => (matchMedia('(pointer: coarse) and (max-width: 760px)').matches ? { top: 56, bottom: 72 } : null)),

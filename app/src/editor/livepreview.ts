@@ -146,7 +146,9 @@ class ImageWidget extends WidgetType {
   toDOM() {
     const img = document.createElement('img');
     img.className = 'cm-image';
-    img.alt = this.alt;
+    const sized = /^(.*?)\s*\|\s*(\d{2,4})(?:x\d{2,4})?$/.exec(this.alt);
+    img.alt = sized ? sized[1]! : this.alt;
+    if (sized) img.style.width = sized[2] + 'px';
     img.src = this.url;
     img.loading = 'lazy';
     img.addEventListener('error', () => {

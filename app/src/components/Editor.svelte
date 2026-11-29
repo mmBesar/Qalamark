@@ -11,6 +11,7 @@
   import { BUILT_IN } from '../lib/templates.ts';
   import { cleanToolbar, TOOLS, type ToolId } from '../lib/toolbar.ts';
   import { TABLE_EVENT, type TableApi } from '../editor/tables.ts';
+  import { foldAll, unfoldAll, foldLevel, foldsOf, restoreFolds, type FoldMemo } from '../editor/folding.ts';
   import { createEditor, setTouchLabels, type Editor, type ViewMode } from '../editor/editor.ts';
   import type { TableLabels } from '../editor/tables.ts';
   import type { NoteMeta } from '../lib/server.ts';
@@ -211,6 +212,23 @@
     showToc = on;
     try { localStorage.setItem('qm.toc', on ? '1' : '0'); } catch { /* fine */ }
   };
+  // what is folded is remembered for each note, so it opens the way it was left
+  const FOLDS = 'qm.folds';
+  function readFolds(id: string): FoldMemo[] {
+    try { return (JSON.parse(localStorage.getItem(FOLDS) ?? '{}') as Record<string, FoldMemo[]>)[id] ?? []; } catch { return []; }
+  }
+  let foldTimer: ReturnType<typeof setTimeout> | undefined;
+  function rememberFolds(view: EditorView) {
+    clearTimeout(foldTimer);
+    foldTimer = setTimeout(() => {
+      try {
+        const all = JSON.parse(localStorage.getItem(FOLDS) ?? '{}') as Record<string, FoldMemo[]>;
+        const m = foldsOf(view);
+        if (m.length) all[first.id] = m; else delete all[first.id];
+        localStorage.setItem(FOLDS, JSON.stringify(all));
+      } catch { /* storage is not available: the folds just are not remembered */ }
+    }, 400);
+  }
   const tocExt = [
     EditorView.updateListener.of((u) => { if (u.docChanged || u.selectionSet || u.transactions.some((tr) => tr.effects.length)) bump(); }),
     EditorView.domEventHandlers({ scroll: () => { if (showToc || outlineInPanel) bump(); } }),
@@ -381,12 +399,23 @@
       headings: (note) => store.headingsOf(note, first.id, liveText?.toString()),
       onChange: changed,
       extra: tocExt,
+      onFold: rememberFolds,
       images: {
         resolve: resolveImage,
         upload: !readOnly ? uploadImage : undefined,
       },
     });
     editorReady = true;
+    {
+      const memo = readFolds(note.id);
+      // the text may still be arriving (a shared note): keep trying for a few seconds
+      if (memo.length && !restoreFolds(editor.view, memo)) {
+        let tries = 0;
+        const poll = setInterval(() => {
+          if (!editor || ++tries > 24 || restoreFolds(editor.view, memo)) clearInterval(poll);
+        }, 250);
+      }
+    }
     const applyPending = () => {
       const p = store.pendingHeading;
       if (!p || p.id !== note.id) return true;
@@ -407,6 +436,9 @@
       const c = (e as CustomEvent<string>).detail;
       if (c.startsWith('mode:')) setMode(c.slice(5) as ViewMode);
       else if (c === 'outline') toggleContents();
+      else if (c === 'fold:all') foldAll(editor.view);
+      else if (c === 'fold:none') unfoldAll(editor.view);
+      else if (c.startsWith('fold:')) foldLevel(editor.view, Number(c.slice(5)));
     };
     window.addEventListener('qalamark-cmd', onCmd);
     changed();

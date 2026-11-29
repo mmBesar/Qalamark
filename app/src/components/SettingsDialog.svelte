@@ -278,6 +278,14 @@
       <FontPicker value={store.s.fontSource} suggestions={["JetBrainsMono Nerd Font Mono","JetBrains Mono","Fira Code","Cascadia Code"]} placeholder={t('fontDefault')} onChange={(v) => store.setLayout({ fontSource: v })} />
     </div>
   </div>
+  <div class="set-card">
+    <h3>{store.t('foldArrows')}</h3>
+    <div class="choices" role="radiogroup" aria-label={store.t('foldArrows')}>
+      {#each [['hover', 'foldHover'], ['always', 'foldAlways'], ['off', 'foldOff']] as [v, k] (v)}
+        <button type="button" role="radio" aria-checked={store.s.foldArrows === v} class:on={store.s.foldArrows === v} onclick={() => store.setLayout({ foldArrows: v as 'hover' | 'always' | 'off' })}>{store.t(k as never)}</button>
+      {/each}
+    </div>
+  </div>
   <button class="ghost" onclick={() => (store.toolbarOpen = true)}><Icon name="sliders" size={16} /> {t('toolbarEdit')}</button>
   {#if !onAndroid()}<label class="check"><input type="checkbox" checked={store.s.centerPage} onchange={(e) => store.setLayout({ centerPage: e.currentTarget.checked })} /> {t('centerPage')}</label>{/if}
   <label class="filebtn ghost">

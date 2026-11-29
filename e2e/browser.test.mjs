@@ -2275,6 +2275,75 @@ test('links 2: a web link opens outside the app with Ctrl+click in the editor an
   await c.close();
 });
 
+test('fold 1: arrows fold headings and parent bullets, commands fold all, a note reopens folded, the setting turns the arrows off', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Fold me');
+  await p.keyboard.insertText('# Alpha\n\nunder alpha\n\n## Beta\n\nunder beta\n\n- parent\n  - child one\n  - child two\n\n# Gamma\n\nunder gamma');
+  await p.click('.page-title');
+  await p.waitForSelector('.cm-foldGutter .cm-gutterElement:visible .qm-fold');
+  assert.ok((await p.locator('.cm-foldGutter .cm-gutterElement:visible .qm-fold').count()) >= 4, 'arrows for two headings and the parent bullet');
+  await p.locator('.cm-foldGutter .cm-gutterElement:visible .qm-fold').first().click();
+  await p.waitForSelector('.cm-foldPlaceholder');
+  assert.equal(await p.locator('.cm-content :text("under alpha")').count(), 0, 'the section is hidden');
+  await p.locator('.cm-foldGutter .cm-gutterElement:visible .qm-fold.folded').first().click();
+  await p.waitForFunction(() => !document.querySelector('.cm-foldPlaceholder'));
+  // palette: fold all, then unfold all
+  await p.keyboard.press('Control+k');
+  await p.keyboard.type('Fold all');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.cm-foldPlaceholder');
+  const n = await p.locator('.cm-foldPlaceholder').count();
+  assert.ok(n >= 2, 'several sections folded: ' + n);
+  await p.waitForTimeout(700); // the memory is written after a short pause
+  await p.reload();
+  await p.waitForSelector('aside', { state: 'attached' });
+  await p.waitForTimeout(800);
+  await p.click('aside .tree >> text=Fold me');
+  await p.waitForSelector('.cm-foldPlaceholder', { timeout: 15000 });
+  await p.keyboard.press('Control+k');
+  await p.keyboard.type('Unfold all');
+  await p.keyboard.press('Enter');
+  await p.waitForFunction(() => !document.querySelector('.cm-foldPlaceholder'));
+  // the setting
+  await p.evaluate(() => { document.documentElement.dataset.foldArrows = 'off'; });
+  assert.equal(await p.locator('.cm-foldGutter').first().isVisible(), false, 'no arrows when turned off');
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('pictures 3: |width sets the size, dragging the corner writes it', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Sized');
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  await p.keyboard.insertText(`![dot|120](${png})\n\nafter`);
+  await p.click('.page-title');
+  await p.waitForSelector('.cm-picture img');
+  await p.waitForTimeout(300);
+  assert.equal(Math.round((await p.locator('.cm-picture img').boundingBox()).width), 120, 'the width from the text');
+  await p.locator('.cm-picture').hover();
+  const g = await p.locator('.cm-picture-grip').boundingBox();
+  await p.mouse.move(g.x + 8, g.y + 8);
+  await p.mouse.down();
+  await p.mouse.move(g.x + 108, g.y + 8, { steps: 5 });
+  await p.mouse.up();
+  await p.waitForTimeout(400);
+  const w = Math.round((await p.locator('.cm-picture img').boundingBox()).width);
+  assert.ok(w >= 210 && w <= 230, 'dragged wider: ' + w);
+  await p.click('button:has-text("Source")');
+  const text = await p.locator('.cm-content').innerText();
+  assert.match(text, /!\[dot\|2\d\d\]\(data:image/);
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
   const dir = process.env.SHOTS;
   for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false]]) {
@@ -2288,7 +2357,7 @@ test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
     await p.evaluate(() => document.querySelector('aside .actions button')?.click());
     await p.waitForTimeout(500);
     await p.click('.cm-content').catch(() => {});
-    await p.keyboard.insertText('# عنوان Title\n\nبعض الكلمات words\n\n## Second\n\nmore').catch(() => {});
+    await p.keyboard.insertText('# عنوان Title\n\nبعض الكلمات words\n\n## Second\n\n- parent\n  - child\n\nmore').catch(() => {});
     if (outline) await p.click('.rail [data-module="outline"]').catch(() => {});
     if (name === 'small') await p.click('.rail [data-module="files"]').catch(() => {});
     await p.waitForTimeout(700);

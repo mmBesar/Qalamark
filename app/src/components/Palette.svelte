@@ -27,6 +27,9 @@
     { key: 'live', icon: 'note', label: t('modeLive'), run: () => cmd('mode:live') },
     { key: 'read', icon: 'note', label: t('modeRead'), run: () => cmd('mode:read') },
     { key: 'source', icon: 'code', label: t('modeSource'), run: () => cmd('mode:source') },
+    { key: 'foldall', icon: 'outline', label: t('foldAll'), run: () => cmd('fold:all') },
+    { key: 'unfoldall', icon: 'outline', label: t('unfoldAll'), run: () => cmd('fold:none') },
+    ...[1, 2, 3].map((n) => ({ key: 'foldl' + n, icon: 'outline' as const, label: t('foldLevelN').replace('{n}', String(n)), run: () => cmd('fold:' + n) })),
     { key: 'settings', icon: 'settings', label: t('settings'), run: onSettings },
   ];
 

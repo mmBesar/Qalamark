@@ -2406,7 +2406,9 @@ dialog.pdf-dlg.wide { width: min(1080px, 97vw); max-width: 97vw; }
 
 /* fold arrows (Live preview and Reading): a slim strip beside the text; how they show is the "Fold arrows" setting */
 .cm-editor:not(.cm-source) .cm-gutters { background: transparent; border: 0; color: var(--muted, inherit); }
-.cm-editor:not(.cm-source) .cm-foldGutter { width: 20px; }
+.cm-editor:not(.cm-source) .cm-foldGutter { width: 16px; }
+/* the strip floats in the side margin: in the line it pushed the text sideways and took the right-hand margin away */
+.cm-editor:not(.cm-source) .cm-gutters { position: absolute !important; inset-inline-start: 0; inset-block: 0; z-index: 2; min-height: 100%; }
 .cm-editor:not(.cm-source) .cm-foldGutter .cm-gutterElement { display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
 .qm-fold { display: inline-flex; opacity: 0; transition: opacity 0.16s ease, transform 0.16s ease; transform: rotate(90deg); color: var(--muted, currentColor); }
 .qm-fold.folded { opacity: 0.75; transform: rotate(0deg); }
@@ -2425,3 +2427,6 @@ dialog.pdf-dlg.wide { width: min(1080px, 97vw); max-width: 97vw; }
 .cm-picture:hover .cm-picture-grip, .cm-picture.sizing .cm-picture-grip { opacity: 0.9; }
 @media (hover: none) { .cm-picture-grip { opacity: 0.8; width: 22px; height: 22px; } }
 .cm-picture img[style*='width'] { max-height: none; }
+
+/* indent guides: the lines are painted on the text lines themselves; the "Indent guides" setting turns them off */
+:root[data-indent-guides='off'] .cm-line { background-image: none !important; }

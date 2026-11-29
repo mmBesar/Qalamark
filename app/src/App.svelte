@@ -276,7 +276,7 @@
           {:else if mod === 'outline'}
             <aside class="outline-panel">
               {#if store.outline}
-                {#key store.currentId}<Toc view={store.outline.view} ytext={store.outline.ytext} title={store.outline.title} readOnly={store.outline.readOnly} tick={store.outlineTick} onClose={() => store.togglePanel(side)} />{/key}
+                {#key store.currentId}<Toc view={store.outline.view} ytext={store.outline.ytext} title={store.outline.title} readOnly={store.outline.readOnly} tick={store.outlineTick} onClose={() => store.togglePanel(side)} onGo={() => { if (store.smallOpen !== null) store.closeSmallPanel(); }} />{/key}
               {:else}
                 <p class="muted pad">{t('pickNote')}</p>
               {/if}
@@ -332,7 +332,7 @@
     </main>
     {#if store.desk}
       {@render panel('end')}
-      <Rail side="end" onSettings={() => (store.settingsOpen = true)} />
+      {#if store.railOf('end').some((m) => m !== 'outline')}<Rail side="end" onSettings={() => (store.settingsOpen = true)} />{/if}
     {/if}
   </div>
   {#if store.settingsOpen}

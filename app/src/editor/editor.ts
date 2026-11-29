@@ -9,6 +9,7 @@ import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-mar
 import { codeStyle } from './codestyle.ts';
 import { findLanguage } from './langs.ts';
 import { foldArrows, onFoldChange } from './folding.ts';
+import { indentGuides } from './indentguides.ts';
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
 import { findNext, findPrevious, gotoLine, highlightSelectionMatches, searchKeymap, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { Compartment, EditorSelection, Prec, EditorState, type Extension, type Range } from '@codemirror/state';
@@ -580,6 +581,7 @@ export function createEditor(o: EditorOptions): Editor {
     codeFolding({ placeholderText: '⋯' }),
     ...(o.extra ?? []),
     ...(o.onFold ? [onFoldChange(o.onFold)] : []),
+    indentGuides,
     EditorView.lineWrapping,
     // on a phone the bars float over the text: keep the cursor clear of them
     EditorView.scrollMargins.of(() => (matchMedia('(pointer: coarse) and (max-width: 760px)').matches ? { top: 56, bottom: 72 } : null)),

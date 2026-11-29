@@ -279,6 +279,9 @@
     </div>
   </div>
   <div class="set-card">
+    <label class="switch-row"><input type="checkbox" checked={store.s.indentGuides} onchange={(e) => store.setLayout({ indentGuides: e.currentTarget.checked })} /> {store.t('indentGuides')}</label>
+  </div>
+  <div class="set-card">
     <h3>{store.t('foldArrows')}</h3>
     <div class="choices" role="radiogroup" aria-label={store.t('foldArrows')}>
       {#each [['hover', 'foldHover'], ['always', 'foldAlways'], ['off', 'foldOff']] as [v, k] (v)}

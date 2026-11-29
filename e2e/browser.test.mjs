@@ -1949,13 +1949,13 @@ test('tools 1: the insert menu shows, bullet and task start an empty item, the b
   assert.ok(await page.locator('.toolbar button[title^="Numbered"]').count() === 1, 'the added tool shows');
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('qm.settings') || '{}').toolbar?.includes('numbered') ?? true));
   // contents on the right stays when the left side bar is hidden, and each has its own button
-  await page.click('.rail [data-module="outline"]');
+  await page.click('.tocbtn');
   await page.waitForSelector('aside.toc', { state: 'visible' });
   await page.keyboard.press('Control+\\');
   await page.waitForTimeout(500);
   assert.equal(await page.locator('aside.toc').isVisible(), true, 'the contents stay');
   assert.equal(await page.locator('.panel.start').evaluate((e) => e.classList.contains('open')), false, 'the side bar is hidden');
-  await page.click('.rail [data-module="outline"]');
+  await page.click('.tocbtn');
   await page.waitForTimeout(500);
   assert.equal(await page.locator('aside.toc').isVisible(), false);
   await page.keyboard.press('Control+\\');
@@ -2140,8 +2140,8 @@ test('panels 1: in a small window the notes panel opens from the rail, sits unde
   await p.mouse.click(660, 400);
   await p.waitForFunction(() => !document.querySelector('.shell.open-any'));
   // the contents panel on the other side behaves the same way
-  assert.equal(await p.locator('.tocbtn').count(), 0, 'one contents button, on the rail');
-  await p.click('.rail [data-module="outline"]');
+  assert.equal(await p.locator('.tocbtn').count(), 1, 'one contents button, at the top right');
+  await p.click('.tocbtn');
   await p.waitForSelector('.panel.end.open');
   await p.waitForTimeout(400);
   const ob = await p.locator('.panel.end.open').boundingBox();
@@ -2183,9 +2183,9 @@ test('layout 2: rails and panels; open notes list on top; modules move and hide 
   await p.click('.rail [data-module="files"]');
   await p.waitForSelector('.panel.start.open aside .tree', { state: 'visible' });
   // the outline lives on the other side and opens from its own rail
-  await p.click('.rail [data-module="outline"]');
+  await p.click('.tocbtn');
   await p.waitForSelector('.panel.end.open');
-  await p.click('.rail [data-module="outline"]');
+  await p.click('.tocbtn');
   await p.waitForFunction(() => !document.querySelector('.panel.end.open'));
   // settings: the layout page lists the modules
   await p.click('.rail button[data-act="settings"]');
@@ -2373,6 +2373,17 @@ test('textcmds 1: palette sorts the selected lines and changes case', async () =
   await c.close();
 });
 
+test('dbg android pad', { skip: !process.env.DBGPAD }, async () => {
+  const c = await browser.newContext({ viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' });
+  const p = await c.newPage();
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Pad');
+  await p.keyboard.insertText('hello world\n\n# Head\n\n- item');
+  await p.waitForTimeout(500);
+  console.log('DBG', JSON.stringify(await p.evaluate(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.right), Math.round(b.width)]; }; return { vw: innerWidth, content: r('.cm-content'), scroller: r('.cm-scroller'), line: r('.cm-line'), page: r('.page'), pad: getComputedStyle(document.querySelector('.cm-content')).getPropertyValue('--pad'), ml: getComputedStyle(document.querySelector('.cm-content')).marginLeft }; })));
+  await c.close();
+});
+
 test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
   const dir = process.env.SHOTS;
   for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false], ['small2', { width: 700, height: 720 }, false, false]]) {
@@ -2386,10 +2397,10 @@ test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
     await p.evaluate(() => document.querySelector('aside .actions button')?.click());
     await p.waitForTimeout(500);
     await p.click('.cm-content').catch(() => {});
-    await p.keyboard.insertText('# عنوان Title\n\nبعض الكلمات words\n\n## Second\n\n- parent\n  - child\n\nmore').catch(() => {});
-    if (outline) await p.click('.rail [data-module="outline"]').catch(() => {});
+    await p.keyboard.insertText('# عنوان Title\n\nبعض الكلمات words\n\n## Second\n\n- parent\n  - child\n    - grandchild\n    - grandchild two\n  - child two\n\nmore').catch(() => {});
+    if (outline) await p.click('.tocbtn').catch(() => {});
     if (name === 'small') await p.click('.rail [data-module="files"]').catch(() => {});
-    if (name === 'small2') await p.click('.rail [data-module="outline"]').catch(() => {});
+    if (name === 'small2') await p.click('.tocbtn').catch(() => {});
     await p.waitForTimeout(700);
     await p.screenshot({ path: join(dir, name + '.png') });
     await c.close();

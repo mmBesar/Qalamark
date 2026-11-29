@@ -10,7 +10,8 @@
 
   let { side, onSettings }: { side: Side; onSettings: () => void } = $props();
   const t = store.t;
-  const mods = $derived(store.railOf(side));
+  // the contents panel opens from the button at the top right of the page, not from a rail
+  const mods = $derived(store.railOf(side).filter((m) => m !== 'outline'));
   const rtl = () => document.documentElement.dir === 'rtl';
   /** "start" is the right edge in Arabic */
   const physical = (s: Side) => ((s === 'start') !== rtl() ? 'left' : 'right');

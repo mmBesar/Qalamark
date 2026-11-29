@@ -907,7 +907,7 @@ dialog label {
     display: none;
   }
   .cm-content {
-    --pad: 0.9rem;
+    --pad: 1.1rem;
   }
   .grid2 {
     grid-template-columns: 1fr;
@@ -1509,7 +1509,7 @@ aside li button.main, aside li .main { text-align: start; justify-content: flex-
     width: 100%;
   }
   .cm-editor .cm-content {
-    --pad: 0.9rem;
+    --pad: 1.1rem;
   }
   .props {
     padding: 0 0.9rem;

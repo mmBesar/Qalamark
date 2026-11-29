@@ -2353,6 +2353,26 @@ test('pictures 3: |width sets the size, dragging the corner writes it', async ()
   await c.close();
 });
 
+test('textcmds 1: palette sorts the selected lines and changes case', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Sorting');
+  await p.keyboard.insertText('pear\nbanana\napple');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.press('Control+k');
+  await p.keyboard.type('Sort lines A');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(300);
+  await p.click('button:has-text("Source")');
+  const t = (await p.locator('.cm-content').innerText()).replace(/\s+/g, ' ');
+  assert.match(t, /apple banana pear/);
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
   const dir = process.env.SHOTS;
   for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false], ['small2', { width: 700, height: 720 }, false, false]]) {

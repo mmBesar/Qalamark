@@ -11,6 +11,7 @@
   import { BUILT_IN } from '../lib/templates.ts';
   import { cleanToolbar, TOOLS, type ToolId } from '../lib/toolbar.ts';
   import { TABLE_EVENT, type TableApi } from '../editor/tables.ts';
+  import { runTextOp, type TextOp } from '../editor/textcmds.ts';
   import { foldAll, unfoldAll, foldLevel, foldsOf, restoreFolds, type FoldMemo } from '../editor/folding.ts';
   import { createEditor, setTouchLabels, type Editor, type ViewMode } from '../editor/editor.ts';
   import type { TableLabels } from '../editor/tables.ts';
@@ -69,7 +70,13 @@
     let tall = window.innerHeight;
     const size = () => {
       tall = Math.max(tall, window.innerHeight);
+      const was = kbOpen;
       kbOpen = window.innerHeight < tall - 120;
+      // the keyboard was put away: the typing cursor goes with it (a tap on the text brings both back)
+      if (was && !kbOpen && onAndroid() && editor && !holdBar) {
+        const v = editor.view;
+        setTimeout(() => { if (!holdBar && v.hasFocus) v.contentDOM.blur(); }, 80);
+      }
     };
     window.addEventListener('resize', size);
     return () => window.removeEventListener('resize', size);
@@ -436,6 +443,7 @@
       const c = (e as CustomEvent<string>).detail;
       if (c.startsWith('mode:')) setMode(c.slice(5) as ViewMode);
       else if (c === 'outline') toggleContents();
+      else if (c.startsWith('text:')) runTextOp(editor.view, c.slice(5) as TextOp);
       else if (c === 'fold:all') foldAll(editor.view);
       else if (c === 'fold:none') unfoldAll(editor.view);
       else if (c.startsWith('fold:')) foldLevel(editor.view, Number(c.slice(5)));

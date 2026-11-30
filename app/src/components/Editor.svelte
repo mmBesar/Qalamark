@@ -320,16 +320,26 @@
   };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending = false;
+  function settle() {
+    pending = false;
+    const all = session.ytext.toString();
+    words = (all.match(/[\p{L}\p{N}]+/gu) ?? []).length;
+    store.setPreview(note.id, all.slice(0, 600));
+    store.touch(note.id);
+    snapshot(note.id, all);
+    if (store.vaultPath) void store.vaultPush(note.id, all);
+  }
   function changed() {
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      const all = session.ytext.toString();
-      words = (all.match(/[\p{L}\p{N}]+/gu) ?? []).length;
-      store.setPreview(note.id, all.slice(0, 600));
-      store.touch(note.id);
-      snapshot(note.id, all);
-      if (store.vaultPath) void store.vaultPush(note.id, session.ytext.toString());
-    }, 400);
+    pending = true;
+    timer = setTimeout(settle, 400);
+  }
+  /** Save at once what is waiting (closing the note, hiding or closing the window must never lose the last words). */
+  function flushNow() {
+    if (!pending) return;
+    clearTimeout(timer);
+    settle();
   }
 
   onMount(() => {
@@ -457,10 +467,18 @@
       else if (c.startsWith('fold:')) foldLevel(editor.view, Number(c.slice(5)));
     };
     window.addEventListener('qalamark-cmd', onCmd);
+    const onHide = () => { if (document.visibilityState === 'hidden') flushNow(); };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushNow);
     changed();
     void loadLinks();
     return () => {
       window.removeEventListener('qalamark-cmd', onCmd);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('beforeunload', flushNow);
+      flushNow();
       clearTimeout(timer);
       editor.destroy();
       session.destroy();

@@ -13,6 +13,7 @@ export interface NoteMeta {
   updated: number;
   vp?: string; // notes folder (apps): the file this note was last written to
   vm?: number; // and that file's modified time, to notice edits made outside
+  vh?: number; // a fingerprint of the text as it was when the app and the file last agreed, to tell edits made here from edits made outside
 }
 
 export interface Status {

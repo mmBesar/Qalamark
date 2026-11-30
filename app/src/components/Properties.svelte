@@ -2,12 +2,13 @@
 <!-- Copyright (C) 2026 mmBesar -->
 <script lang="ts">
   import ReminderEditor from './ReminderEditor.svelte';
+  import DatePicker from './DatePicker.svelte';
   import { formatRemind } from '../lib/reminders.ts';
   import Select from './Select.svelte';
   import Icon from './Icon.svelte';
   import { onMount } from 'svelte';
   import type { Text as YText } from 'yjs';
-  import { COMMON_PROPS, KEY_CHOICES, readFrontMatter, type Prop, type PropType, VIEW_PROPS, withProps } from '../lib/frontmatter.ts';
+  import { COMMON_PROPS, KEY_CHOICES, pickerFor, readFrontMatter, type Prop, type PropType, VIEW_PROPS, withProps } from '../lib/frontmatter.ts';
   import { pop } from '../lib/motion.ts';
   import { fade, slide } from 'svelte/transition';
   import { store } from '../lib/store.svelte.ts';
@@ -191,6 +192,8 @@
             {:else}
               {#if p.key.toLowerCase() === 'remind' && p.type === 'text'}
                 <ReminderEditor value={p.text} {readOnly} onchange={(v) => update(i, { text: v })} />
+              {:else if p.type === 'text' && pickerFor(p.key, p.text)}
+                <DatePicker id={'p' + i} value={p.text} mode={pickerFor(p.key, p.text)!} {readOnly} onchange={(v) => update(i, { text: v })} />
               {:else}
                 <input id={'p' + i} type={p.type === 'number' ? 'number' : 'text'} value={p.text} disabled={readOnly} onchange={(e) => update(i, { text: e.currentTarget.value })} />
               {/if}

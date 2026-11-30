@@ -192,3 +192,17 @@ export function tagsOf(doc: string): string[] {
   if (!t) return [];
   return (t.type === 'list' ? t.items : t.text.split(/[,\s]+/)).map((x) => x.replace(/^#/, '')).filter(Boolean);
 }
+
+/** Which picker a property gets, judged by what it holds, or (when empty) by its name: dates, dates with a time, or a time. */
+export function pickerFor(key: string, text: string): 'date' | 'datetime' | 'time' | null {
+  const v = text.trim();
+  if (/^\d{4}-\d{1,2}-\d{1,2}[T ]\d{1,2}:\d{2}(?::\d{2})?$/.test(v)) return 'datetime';
+  if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(v)) return 'date';
+  if (/^\d{1,2}:\d{2}$/.test(v)) return 'time';
+  if (v !== '') return null;
+  const k = key.toLowerCase().replace(/[_\s-]+/g, '');
+  if (/(datetime|timestamp)$/.test(k)) return 'datetime';
+  if (/^(due|deadline|created|updated|modified|start|end|birthday|published|expires|expiry|born|from|until)$/.test(k) || /date$/.test(k)) return 'date';
+  if (/time$/.test(k)) return 'time';
+  return null;
+}

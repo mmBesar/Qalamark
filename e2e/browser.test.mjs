@@ -2311,9 +2311,14 @@ test('fold 1: arrows fold headings and parent bullets, commands fold all, a note
   await p.reload();
   await p.waitForSelector('aside', { state: 'attached' });
   await p.waitForTimeout(800);
-  await p.click('aside .tree >> text=Fold me');
-  await p.waitForSelector('.cm-foldPlaceholder', { timeout: 15000 });
   await p.keyboard.press('Control+k');
+  await p.keyboard.type('Fold me');
+  await p.waitForTimeout(400);
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.cm-foldPlaceholder', { timeout: 15000 });
+  await p.waitForTimeout(600);
+  await p.keyboard.press('Control+k');
+  await p.waitForTimeout(300);
   await p.keyboard.type('Unfold all');
   await p.keyboard.press('Enter');
   await p.waitForFunction(() => !document.querySelector('.cm-foldPlaceholder'));
@@ -2499,6 +2504,33 @@ test('direction 1: times at the start of a line stay left to right; the tool set
   await p.waitForTimeout(300);
   const txt = await p.locator('.cm-content').innerText();
   assert.match(txt, /MENU/);
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('pickers 1: a date property opens a calendar that fills in the date; a time opens a clock; typing by hand still works', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Dates');
+  await p.keyboard.insertText('---\ndue: 2026-12-01\nmeeting: 2026-12-02 09:30\n---\n\nbody');
+  await p.click('.page-title');
+  await p.waitForSelector('.props-grid .dp');
+  assert.equal(await p.locator('.props-grid .dp').count(), 2, 'a picker for each date-like property, whatever its name');
+  await p.locator('.props-grid .dp-btn').first().click();
+  await p.waitForSelector('.dp-pop');
+  if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/picker.png' });
+  await p.locator('.dp-day:not(.out)', { hasText: /^15$/ }).click();
+  await p.waitForFunction(() => !document.querySelector('.dp-pop'));
+  assert.equal(await p.locator('.props-grid .dp input').first().inputValue(), '2026-12-15');
+  await p.locator('.props-grid .dp-btn').nth(1).click();
+  await p.waitForSelector('.dp-pop .dp-time');
+  await p.locator('.dp-spin button').first().click(); // hour up
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('.dp-pop'));
+  assert.equal(await p.locator('.props-grid .dp input').nth(1).inputValue(), '2026-12-02 10:30');
   assert.deepEqual(errors, []);
   await c.close();
 });

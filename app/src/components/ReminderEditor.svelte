@@ -4,6 +4,7 @@
   // The easy way to set a reminder: quick choices, a date, a time, a repeat and the calendar. The text it writes is
   // the same one you can type by hand (2026-12-01 09:30 every week), so nothing here is a hidden format.
   import Select from './Select.svelte';
+  import DatePicker from './DatePicker.svelte';
   import { describeEvery, formatRemind, occurrences, otherCalendar, parseRemind, type Every } from '../lib/reminders.ts';
   import { store } from '../lib/store.svelte.ts';
 
@@ -62,8 +63,8 @@
     </div>
   {/if}
   <div class="remind-row">
-    <input type="date" inputmode="none" value={dateVal} disabled={readOnly} aria-label={t('remDate')} onchange={(e) => setDate(e.currentTarget.value)} />
-    <input type="time" inputmode="none" value={timeVal} disabled={readOnly} aria-label={t('remTime')} onchange={(e) => setTime(e.currentTarget.value)} />
+    <DatePicker mode="date" value={dateVal} {readOnly} onchange={setDate} />
+    <DatePicker mode="time" value={timeVal} {readOnly} onchange={setTime} />
   </div>
   <div class="remind-row">
     <Select value={key(every)} options={repeatOptions} onchange={setRepeat} label={t('remRepeat')} />

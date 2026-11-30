@@ -17,6 +17,8 @@ import { setArabicFont } from './fonts.ts';
 import { applyText } from './ytext.ts';
 import { chooseBox, confirmBox } from './dialog.svelte.ts';
 import { cleanToolbar, DEFAULT_TOOLBAR } from './toolbar.ts';
+
+import { fingerprint } from './fingerprint.ts';
 import { DEFAULT_GESTURES, type Gestures } from './gestures.ts';
 import { deletedElsewhere, leftoverIsUnchanged } from './syncplan.ts';
 import { remindersOf, upcoming, type Reminder } from './reminders.ts';
@@ -503,8 +505,9 @@ class Store {
         if (!f) {
           // (with a server the server is the truth: a file deleted outside is simply written again)
           if (this.tomb.has(n.id)) continue;
-          const vm = await vault.write(want, await readStoredText(this.storeName(n.id)));
-          n = { ...n, vp: want, vm };
+          const body = await readStoredText(this.storeName(n.id));
+          const vm = await vault.write(want, body);
+          n = { ...n, vp: want, vm, vh: fingerprint(body) };
           changed = true;
         } else if (!n.vp) {
           // a file with this name is already there: never overwrite either side
@@ -525,21 +528,44 @@ class Store {
           }
           const theirs = await vault.read(want);
           const same = (a: string, b: string) => a.replace(/\r\n/g, '\n').trimEnd() === b.replace(/\r\n/g, '\n').trimEnd();
-          if (same(theirs.text, text)) n = { ...n, vp: want, vm: theirs.mtime_ms };
+          if (same(theirs.text, text)) n = { ...n, vp: want, vm: theirs.mtime_ms, vh: fingerprint(text) };
           else {
             // a different file already has this name: keep both, never overwrite either side
             const title = this.uniqueLocalTitle(`${n.title} (${this.t('appCopy')})`, n.folder ?? '');
             const path = notePath(n.folder ?? '', title);
             const vm = await vault.write(path, text);
-            n = { ...n, vp: path, vm };
+            n = { ...n, vp: path, vm, vh: fingerprint(text) };
             if (this.mode === 'local') n.title = title;
           }
           changed = true;
         } else if (f.mtime_ms !== n.vm) {
           const c = await vault.read(n.vp);
-          if (c.text !== (await readStoredText(this.storeName(n.id)))) await this.importText(n, c.text);
-          n = { ...n, vm: c.mtime_ms };
+          const stored = await readStoredText(this.storeName(n.id));
+          if (fingerprint(c.text) === fingerprint(stored)) {
+            n = { ...n, vm: c.mtime_ms, vh: fingerprint(c.text) };
+          } else if (n.vh !== undefined && stored.trim() !== '' && fingerprint(stored) !== n.vh) {
+            // edited here AND in the folder since they last agreed: never let one overwrite the other.
+            // The note keeps what was written here (in a file of its own); the folder's version stays where it is
+            // and comes in as a note of its own on the next look.
+            const title = this.uniqueLocalTitle(`${n.title} (${this.t('appCopy')})`, n.folder ?? '');
+            const path = notePath(n.folder ?? '', title);
+            const vm = await vault.write(path, stored);
+            n = { ...n, vp: path, vm, vh: fingerprint(stored) };
+            if (this.mode === 'local') n.title = title;
+          } else {
+            await this.importText(n, c.text);
+            n = { ...n, vm: c.mtime_ms, vh: fingerprint(c.text) };
+          }
           changed = true;
+        } else if (n.vh !== undefined) {
+          // the file is as we left it, but this note was edited here since (a save that never happened, for instance
+          // because the app was closed a moment too soon): write it now
+          const stored = await readStoredText(this.storeName(n.id));
+          if (stored.trim() !== '' && fingerprint(stored) !== n.vh) {
+            const vm = await vault.write(n.vp, stored);
+            n = { ...n, vm, vh: fingerprint(stored) };
+            changed = true;
+          }
         }
         keep.push(n);
       }
@@ -562,14 +588,14 @@ class Store {
           id = await this.createNote(title, c.text, folder);
           const made = this.notes.find((x) => x.id === id);
           if (!made || this.notes.length < before) continue;
-          keep.unshift({ ...made, vp: f.path, vm: c.mtime_ms });
+          keep.unshift({ ...made, vp: f.path, vm: c.mtime_ms, vh: fingerprint(c.text) });
           this.notes = this.notes.filter((x) => x.id !== id);
           if (folder && !this.folders.includes(folder)) this.folders = [...this.folders, folder];
           changed = true;
           continue;
         }
         await writeStoredText(`local:${id}`, c.text);
-        keep.unshift({ id, title, folder, owner, role: 'owner', updated: Math.floor(f.mtime_ms / 1000), vp: f.path, vm: c.mtime_ms });
+        keep.unshift({ id, title, folder, owner, role: 'owner', updated: Math.floor(f.mtime_ms / 1000), vp: f.path, vm: c.mtime_ms, vh: fingerprint(c.text) });
         if (folder && !this.folders.includes(folder)) this.folders = [...this.folders, folder];
         changed = true;
       }
@@ -595,10 +621,14 @@ class Store {
     try {
       const path = n.vp ?? notePath(n.folder ?? '', n.title);
       const vm = await vault.write(path, text);
-      this.notes = this.notes.map((x) => (x.id === id ? { ...x, vp: path, vm } : x));
+      this.notes = this.notes.map((x) => (x.id === id ? { ...x, vp: path, vm, vh: fingerprint(text) } : x));
       this.saveNotes();
+      this.vaultError = '';
     } catch (e) {
-      this.vaultError = e instanceof Error ? e.message : String(e);
+      const msg = e instanceof Error ? e.message : String(e);
+      // a note that cannot be saved to its file must never fail quietly
+      if (msg !== this.vaultError) this.say(this.t('vaultSaveFailed') + ' ' + msg, { bad: true });
+      this.vaultError = msg;
     }
   }
 

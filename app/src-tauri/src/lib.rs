@@ -209,6 +209,25 @@ fn launch(program: &str, args: &[&str]) -> bool {
     }
 }
 
+/// The text on the system clipboard. The Linux web view does not let a page read it, so the app does.
+#[cfg(target_os = "linux")]
+#[tauri::command]
+async fn clipboard_text(app: tauri::AppHandle) -> Result<String, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let cb = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD);
+        let _ = tx.send(cb.wait_for_text().map(|g| g.to_string()).unwrap_or_default());
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv_timeout(std::time::Duration::from_secs(2)).map_err(|e| e.to_string())
+}
+
+#[cfg(not(target_os = "linux"))]
+#[tauri::command]
+async fn clipboard_text() -> Result<String, String> {
+    Err("use the page".into())
+}
+
 /// Open a web address (or mail link) in the default browser.
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
@@ -404,8 +423,8 @@ pub fn run() {
             _ => {}
         });
     #[cfg(desktop)]
-    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, save_file_as, notify, vault_trash, vault_rename, vault_mkdir, vault_reveal, open_url, tls_probe, system_fonts, system_colors, net_check, net_bridge, tray::tray_get, tray::tray_set, tray::tray_ok]);
+    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, save_file_as, notify, vault_trash, vault_rename, vault_mkdir, vault_reveal, open_url, clipboard_text, tls_probe, system_fonts, system_colors, net_check, net_bridge, tray::tray_get, tray::tray_set, tray::tray_ok]);
     #[cfg(not(desktop))]
-    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, vault_trash, vault_rename, vault_mkdir, vault_reveal, open_url, tls_probe, system_fonts, system_colors, net_check, net_bridge]);
+    let builder = builder.invoke_handler(tauri::generate_handler![vault_info, vault_set, vault_list, vault_read, vault_write, vault_write_file, vault_read_file, vault_trash, vault_rename, vault_mkdir, vault_reveal, open_url, clipboard_text, tls_probe, system_fonts, system_colors, net_check, net_bridge]);
     builder.run(tauri::generate_context!()).expect("error while running Qalamark");
 }

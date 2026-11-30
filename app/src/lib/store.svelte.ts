@@ -79,6 +79,8 @@ interface Settings {
   foldArrows: 'hover' | 'always' | 'off';
   /** Thin vertical lines down nested lists and indented code. */
   indentGuides: boolean;
+  /** Lines that start like a time (00:12:30.500) stay left to right, whatever comes after them. */
+  stampsLtr: boolean;
   /** Desktop: the rails, their modules and panels. */
   layout: Layout;
   /** The editor tool bar: tool ids in order ('sep' is a divider). */
@@ -102,7 +104,7 @@ function defaultLang(): Lang {
 }
 
 class Store {
-  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', foldArrows: onAndroid() ? 'always' : 'hover', indentGuides: true, layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
+  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', foldArrows: onAndroid() ? 'always' : 'hover', indentGuides: true, stampsLtr: true, layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
   /** The desktop layout is for a mouse and a roomy screen; phones and tablets keep their own. */
   desk = $state(false);
   /** A small window: the panels slide over the page instead of sitting beside it. */
@@ -194,7 +196,7 @@ class Store {
     else css.removeProperty('--source-font');
     document.documentElement.dataset.page = this.s.centerPage ? 'center' : 'side';
   }
-  setLayout(patch: Partial<Pick<Settings, 'foldArrows' | 'indentGuides' | 'fontSize' | 'editorWidth' | 'fontEn' | 'fontAr' | 'fontCode' | 'sideWidth' | 'sourceSize' | 'fontSource' | 'centerPage'>>) {
+  setLayout(patch: Partial<Pick<Settings, 'foldArrows' | 'indentGuides' | 'stampsLtr' | 'fontSize' | 'editorWidth' | 'fontEn' | 'fontAr' | 'fontCode' | 'sideWidth' | 'sourceSize' | 'fontSource' | 'centerPage'>>) {
     Object.assign(this.s, patch);
     this.save();
     this.applyLayout();

@@ -279,6 +279,9 @@
     </div>
   </div>
   <div class="set-card">
+    <label class="switch-row"><input type="checkbox" checked={store.s.stampsLtr} onchange={(e) => store.setLayout({ stampsLtr: e.currentTarget.checked })} /> {store.t('stampsLtr')}</label>
+  </div>
+  <div class="set-card">
     <label class="switch-row"><input type="checkbox" checked={store.s.indentGuides} onchange={(e) => store.setLayout({ indentGuides: e.currentTarget.checked })} /> {store.t('indentGuides')}</label>
   </div>
   <div class="set-card">

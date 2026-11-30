@@ -5,18 +5,14 @@
 
 import { EditorView } from '@codemirror/view';
 import { cycleHeading, insertLink, insertSnippet, insertTable, SNIPPETS, toggleLinePrefix, toggleWrap } from '../editor/commands.ts';
+import { readClipboard } from './clip.ts';
+import { setDirection } from '../editor/direction.ts';
 import type { Key } from './i18n.ts';
 import type { MenuItem } from './ctxmenu.svelte.ts';
 
 type T = (k: Key, v?: Record<string, string | number>) => string;
 
-async function clipboardText(): Promise<string> {
-  try {
-    return await navigator.clipboard.readText();
-  } catch {
-    return '';
-  }
-}
+const clipboardText = readClipboard;
 
 export function editorMenu(e: MouseEvent, t: T): MenuItem[] {
   const dom = (e.target as HTMLElement).closest('.cm-editor') as HTMLElement | null;
@@ -35,10 +31,20 @@ export function editorMenu(e: MouseEvent, t: T): MenuItem[] {
   const has = !s.empty;
   const ro = view.state.readOnly;
   const text = () => view.state.sliceDoc(s.from, s.to);
+  // The menu takes the keyboard focus for a moment: every action puts the selection back first, so it acts on what was selected
+  const back = () => { view.focus(); view.dispatch({ selection: view.state.selection.main.eq(s) ? view.state.selection : { anchor: s.anchor, head: s.head } }); };
+  const paste = (plain: boolean) => async () => {
+    const p = await clipboardText();
+    back();
+    if (!p) return;
+    view.dispatch({ ...view.state.replaceSelection(plain ? p : p), userEvent: 'input.paste', scrollIntoView: true });
+    view.focus();
+  };
   return [
-    { label: t('cut'), icon: 'cut', hint: 'Ctrl+X', disabled: !has || ro, run: async () => { await navigator.clipboard.writeText(text()); view.dispatch({ changes: { from: s.from, to: s.to, insert: '' } }); view.focus(); } },
-    { label: t('copy') === 'Make a copy' ? 'Copy' : t('copy'), icon: 'copy', hint: 'Ctrl+C', disabled: !has, run: async () => { await navigator.clipboard.writeText(text()); view.focus(); } },
-    { label: t('paste'), icon: 'paste', hint: 'Ctrl+V', disabled: ro, run: async () => { const p = await clipboardText(); if (p) view.dispatch({ ...view.state.replaceSelection(p), userEvent: 'input.paste', scrollIntoView: true }); view.focus(); } },
+    { label: t('cut'), icon: 'cut', hint: 'Ctrl+X', disabled: !has || ro, run: async () => { await navigator.clipboard.writeText(text()); back(); view.dispatch({ changes: { from: s.from, to: s.to, insert: '' } }); view.focus(); } },
+    { label: t('copy') === 'Make a copy' ? 'Copy' : t('copy'), icon: 'copy', hint: 'Ctrl+C', disabled: !has, run: async () => { await navigator.clipboard.writeText(text()); back(); } },
+    { label: t('paste'), icon: 'paste', hint: 'Ctrl+V', disabled: ro, run: paste(false) },
+    { label: t('pastePlain'), icon: 'paste', hint: 'Ctrl+Shift+V', disabled: ro, run: paste(true) },
     { label: t('selectLine'), icon: 'select-all', run: () => { const l = view.state.doc.lineAt(s.head); view.dispatch({ selection: { anchor: l.from, head: l.to } }); view.focus(); } },
     { label: t('selectAll'), icon: 'select-all', hint: 'Ctrl+A', run: () => { view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } }); view.focus(); } },
     { sep: true },
@@ -46,7 +52,16 @@ export function editorMenu(e: MouseEvent, t: T): MenuItem[] {
       { label: t('bold'), icon: 'bold', hint: 'Ctrl+B', run: () => { toggleWrap(view, '**'); view.focus(); } },
       { label: t('italic'), icon: 'italic', hint: 'Ctrl+I', run: () => { toggleWrap(view, '*'); view.focus(); } },
       { label: t('code'), icon: 'code', run: () => { toggleWrap(view, '`'); view.focus(); } },
-      { label: t('link'), icon: 'link', run: () => { insertLink(view); } },
+      { label: t('link'), icon: 'link', run: () => { back(); insertLink(view); } },
+      {
+        label: t('textDirection'),
+        icon: 'text-align',
+        children: [
+          { label: t('dirAuto'), run: () => { back(); setDirection(view, 'auto'); } },
+          { label: t('dirLtr'), run: () => { back(); setDirection(view, 'ltr'); } },
+          { label: t('dirRtl'), run: () => { back(); setDirection(view, 'rtl'); } },
+        ],
+      },
       {
         label: t('insert'),
         icon: 'plus',

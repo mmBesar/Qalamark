@@ -11,6 +11,7 @@
   import { BUILT_IN } from '../lib/templates.ts';
   import { cleanToolbar, TOOLS, type ToolId } from '../lib/toolbar.ts';
   import { TABLE_EVENT, type TableApi } from '../editor/tables.ts';
+  import { LRM, RLM, markAt, refreshDirections, setDirection, setStampsLtr } from '../editor/direction.ts';
   import { runTextOp, type TextOp } from '../editor/textcmds.ts';
   import { foldAll, unfoldAll, foldLevel, foldsOf, restoreFolds, type FoldMemo } from '../editor/folding.ts';
   import { createEditor, setTouchLabels, type Editor, type ViewMode } from '../editor/editor.ts';
@@ -205,6 +206,12 @@
   // on the desktop the contents live in a panel of the layout (when that panel is on a rail); otherwise a pane beside the page
   const outlineInPanel = $derived(!mobile && store.hasModule('outline'));
   let paneW = $state(0);
+  // lines that start like a time keep running left to right (a setting)
+  $effect(() => {
+    const on = store.s.stampsLtr;
+    setStampsLtr(on);
+    untrack(() => { if (editorReady) queueMicrotask(() => refreshDirections(editor.view)); });
+  });
   const toggleContents = () => { if (mobile) store.sheet = 'toc'; else if (outlineInPanel) store.clickModule('outline'); else setToc(!showToc); };
   $effect(() => {
     if (!editorReady || !liveText) return;
@@ -443,6 +450,7 @@
       const c = (e as CustomEvent<string>).detail;
       if (c.startsWith('mode:')) setMode(c.slice(5) as ViewMode);
       else if (c === 'outline') toggleContents();
+      else if (c.startsWith('dir:')) setDirection(editor.view, c.slice(4) as 'auto' | 'ltr' | 'rtl');
       else if (c.startsWith('text:')) runTextOp(editor.view, c.slice(5) as TextOp);
       else if (c === 'fold:all') foldAll(editor.view);
       else if (c === 'fold:none') unfoldAll(editor.view);
@@ -542,6 +550,11 @@
       case 'italic': return run((x) => toggleWrap(x, '*'))();
       case 'strike': return run((x) => toggleWrap(x, '~~'))();
       case 'code': return run((x) => toggleWrap(x, '`'))();
+      case 'direction': { // auto → left-to-right → right-to-left → auto, for the selected lines
+        const l = v.state.doc.lineAt(v.state.selection.main.from).text;
+        const c = l[markAt(l)];
+        return setDirection(v, c === LRM ? 'rtl' : c === RLM ? 'auto' : 'ltr');
+      }
       case 'heading': return run(cycleHeading)();
       case 'bullet': return run((x) => toggleLinePrefix(x, '- '))();
       case 'numbered': return run((x) => toggleLinePrefix(x, '1. '))();

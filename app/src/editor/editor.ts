@@ -4,17 +4,19 @@
 // Puts the editor together: Markdown, live preview, tables, co-editing.
 
 import { autocompletion, closeBrackets, closeBracketsKeymap, type CompletionContext, completionKeymap } from '@codemirror/autocomplete';
-import { copyLineDown, copyLineUp, defaultKeymap, deleteLine, indentLess, indentMore, indentWithTab, insertBlankLine, moveLineDown, moveLineUp, selectLine } from '@codemirror/commands';
+import { selectParentSyntax, copyLineDown, copyLineUp, defaultKeymap, deleteLine, indentLess, indentMore, indentWithTab, insertBlankLine, moveLineDown, moveLineUp, selectLine } from '@codemirror/commands';
 import { markdown, markdownKeymap, markdownLanguage } from '@codemirror/lang-markdown';
 import { codeStyle } from './codestyle.ts';
 import { findLanguage } from './langs.ts';
 import { foldArrows, onFoldChange } from './folding.ts';
 import { indentGuides } from './indentguides.ts';
 import { bracketMatching, codeFolding, foldGutter, foldKeymap, HighlightStyle, indentOnInput, syntaxHighlighting } from '@codemirror/language';
-import { findNext, findPrevious, gotoLine, highlightSelectionMatches, searchKeymap, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
+import { openSearchPanel, findNext, findPrevious, gotoLine, highlightSelectionMatches, searchKeymap, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search';
 import { Compartment, EditorSelection, Prec, EditorState, type Extension, type Range } from '@codemirror/state';
 import { Decoration, type DecorationSet, ViewPlugin, type ViewUpdate, crosshairCursor, drawSelection, dropCursor, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers, placeholder, rectangularSelection, runScopeHandlers, type Command } from '@codemirror/view';
 import { latinKey } from '../lib/keys.ts';
+import { readClipboard } from '../lib/clip.ts';
+import { forced, redirect } from './direction.ts';
 import { tags as t } from '@lezer/highlight';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import { UndoManager } from 'yjs';
@@ -109,6 +111,50 @@ export interface EditorOptions {
   slash?: () => Array<{ label: string; keywords?: string; run: (view: EditorView) => void }>;
 }
 
+/** Ctrl+Shift+Alt+Up / Down: grow a column selection by a line, the same columns on every line. */
+const columnSelect =
+  (down: boolean): Command =>
+  (view) => {
+    const { state } = view;
+    const main = state.selection.main;
+    const a = state.doc.lineAt(main.anchor);
+    const h = state.doc.lineAt(main.head);
+    const ac = main.anchor - a.from;
+    const hc = main.head - h.from;
+    const lines = state.selection.ranges.flatMap((r) => [state.doc.lineAt(r.from).number, state.doc.lineAt(r.to).number]);
+    let lo = Math.min(...lines);
+    let hi = Math.max(...lines);
+    if (down) hi = Math.min(state.doc.lines, hi + 1);
+    else lo = Math.max(1, lo - 1);
+    const ranges = [];
+    for (let n = lo; n <= hi; n++) {
+      const l = state.doc.line(n);
+      ranges.push(EditorSelection.range(l.from + Math.min(ac, l.length), l.from + Math.min(hc, l.length)));
+    }
+    view.dispatch({ selection: EditorSelection.create(ranges, down ? ranges.length - 1 : 0), scrollIntoView: true });
+    return true;
+  };
+
+/** Ctrl+Shift+Enter: a new line above, like VS Code. */
+const insertLineAbove: Command = (view) => {
+  const { state } = view;
+  const changes = state.selection.ranges.map((r) => { const l = state.doc.lineAt(r.from); return { from: l.from, insert: '\n' }; });
+  const sel = EditorSelection.create(state.selection.ranges.map((r) => { const l = state.doc.lineAt(r.from); return EditorSelection.cursor(l.from); }), state.selection.mainIndex);
+  view.dispatch({ changes, selection: sel.map(state.changes(changes).desc), scrollIntoView: true });
+  return true;
+};
+
+/** Ctrl+Shift+V: paste the text of the clipboard exactly as it is (no picture handling, no formatting). */
+export const pastePlain: Command = (view) => {
+  if (view.state.readOnly) return false;
+  void readClipboard().then((text) => {
+    if (!text) return;
+    view.dispatch({ ...view.state.replaceSelection(text), userEvent: 'input.paste', scrollIntoView: true });
+    view.focus();
+  });
+  return true;
+};
+
 /** Cursors above or below every cursor (Ctrl+Alt+Up / Down in VS Code). */
 const addCursor =
   (down: boolean): Command =>
@@ -143,11 +189,7 @@ const toggleComment: Command = (view) => {
 };
 
 /** Editing like VS Code, for source mode. */
-const vscodeEditing: Extension = [
-  lineNumbers(),
-  highlightActiveLine(),
-  highlightActiveLineGutter(),
-  foldGutter(),
+const vscodeKeys: Extension = [
   rectangularSelection(),
   crosshairCursor(),
   EditorView.clickAddsSelectionRange.of((e) => e.altKey || e.ctrlKey || e.metaKey),
@@ -159,6 +201,12 @@ const vscodeEditing: Extension = [
     { key: 'Mod-Shift-k', run: deleteLine },
     { key: 'Mod-Alt-ArrowUp', run: addCursor(false) },
     { key: 'Mod-Alt-ArrowDown', run: addCursor(true) },
+    { key: 'Mod-Shift-Alt-ArrowUp', run: columnSelect(false), preventDefault: true },
+    { key: 'Mod-Shift-Alt-ArrowDown', run: columnSelect(true), preventDefault: true },
+    { key: 'Shift-Alt-ArrowRight', run: selectParentSyntax, preventDefault: true },
+    { key: 'Mod-Shift-Enter', run: insertLineAbove, preventDefault: true },
+    { key: 'Mod-Shift-v', run: pastePlain, preventDefault: true },
+    { key: 'Mod-h', run: openSearchPanel, preventDefault: true },
     { key: 'Mod-d', run: selectNextOccurrence, preventDefault: true },
     { key: 'Mod-Shift-l', run: selectSelectionMatches, preventDefault: true },
     { key: 'Mod-l', run: selectLine, preventDefault: true },
@@ -173,6 +221,9 @@ const vscodeEditing: Extension = [
     ...foldKeymap,
   ]),
 ];
+
+/** What only Source mode has: line numbers, the active line, the fold strip. */
+const vscodeEditing: Extension = [lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(), foldGutter(), vscodeKeys];
 
 export type ViewMode = 'live' | 'read' | 'source';
 
@@ -200,7 +251,7 @@ const lineDirections = ViewPlugin.fromClass(
       this.decorations = this.build(view);
     }
     update(u: ViewUpdate) {
-      if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view);
+      if (u.docChanged || u.viewportChanged || u.transactions.some((tr) => tr.effects.some((e) => e.is(redirect)))) this.decorations = this.build(u.view);
     }
     build(view: EditorView) {
       const out: Range<Decoration>[] = [];
@@ -211,6 +262,8 @@ const lineDirections = ViewPlugin.fromClass(
           pos = line.to + 1;
           if (line.from === last) continue;
           last = line.from;
+          const f = forced(line.text);
+          if (f) { out.push((f === 'rtl' ? rtlLine : ltrLine).range(line.from)); if (TASHKEEL.test(line.text)) out.push(tashkeelLine.range(line.from)); continue; }
           // the task box [x] holds a Latin letter, which must not decide the direction of an Arabic task
           const m = /\p{L}/u.exec(line.text.replace(/^\s*(?:[-*+]|\d+[.)])?\s*\[[ xX]\]/, ''));
           if (m) out.push((RTL.test(m[0]) ? rtlLine : ltrLine).range(line.from));
@@ -228,13 +281,7 @@ let touchLabels = { cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select
 export function setTouchLabels(l: typeof touchLabels): void {
   touchLabels = l;
 }
-async function clipText(): Promise<string> {
-  try {
-    return await navigator.clipboard.readText();
-  } catch {
-    return '';
-  }
-}
+const clipText = readClipboard;
 
 /** On a touch screen: two draggable handles at the ends of the selection (like every mobile editor), so a
  *  selection can be started with a long press and then stretched to exactly the text wanted. */
@@ -514,7 +561,7 @@ export function createEditor(o: EditorOptions): Editor {
     const locked = o.readOnly || mode === 'read';
     const common = [EditorState.readOnly.of(locked), EditorView.editable.of(!o.readOnly && mode !== 'read')];
     if (mode === 'source') return [common, syntaxHighlighting(sourceStyle), plainFrontMatter, vscodeEditing, EditorView.editorAttributes.of({ class: 'cm-source' })];
-    return [common, livePreview, foldArrows, mkdocsBlocks, codeTitles, tables, ...bases, readingMode.of(mode === 'read'), ...(o.images ? [pictures(o.images)] : [])];
+    return [common, vscodeKeys, livePreview, foldArrows, mkdocsBlocks, codeTitles, tables, ...bases, readingMode.of(mode === 'read'), ...(o.images ? [pictures(o.images)] : [])];
   };
   const selDraw = new Compartment();
   const fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches && !/Android/i.test(navigator.userAgent);

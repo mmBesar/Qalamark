@@ -77,7 +77,7 @@
 {#if ctxmenu.open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="ctx-scrim" transition:fade|global={{ duration: 120 }} onpointerdown={() => { if (!ctxmenu.fresh) ctxmenu.close(); }} oncontextmenu={(e) => { e.preventDefault(); if (!ctxmenu.fresh) ctxmenu.close(); }}></div>
-  <div class="ctx" role="menu" transition:pop|global bind:this={el} style:left="{pos.x}px" style:top="{pos.y}px">
+  <div class="ctx" role="menu" onmousedown={(e) => e.preventDefault()} transition:pop|global bind:this={el} style:left="{pos.x}px" style:top="{pos.y}px">
     {#if stack.length}
       <button class="ctx-item back" onclick={() => (stack = stack.slice(0, -1))}>
         <span class="ci"><Icon name="chevron-left" size={16} /></span><span class="cl">{store.t('back')}</span>

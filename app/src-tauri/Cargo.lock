@@ -2793,6 +2793,7 @@ name = "qalamark-app"
 version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
+ "gtk",
  "notify-rust",
  "rcgen",
  "rustls",

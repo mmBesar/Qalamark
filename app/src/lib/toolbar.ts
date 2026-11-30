@@ -7,7 +7,7 @@
 export type ToolId =
   | 'undo' | 'redo' | 'bold' | 'italic' | 'strike' | 'code'
   | 'heading' | 'bullet' | 'numbered' | 'task' | 'quote' | 'indentMore' | 'indentLess'
-  | 'link' | 'wikilink' | 'table' | 'codeBlock' | 'rule' | 'insert' | 'help';
+  | 'direction' | 'link' | 'wikilink' | 'table' | 'codeBlock' | 'rule' | 'insert' | 'help';
 
 export interface ToolDef { id: ToolId; icon: string; label: string; key?: string }
 
@@ -26,6 +26,7 @@ export const TOOLS: ToolDef[] = [
   { id: 'quote', icon: 'quote', label: 'quote' },
   { id: 'indentMore', icon: 'indent', label: 'indentMore' },
   { id: 'indentLess', icon: 'outdent', label: 'indentLess' },
+  { id: 'direction', icon: 'text-align', label: 'textDirection' },
   { id: 'link', icon: 'link', label: 'link' },
   { id: 'wikilink', icon: 'wikilink', label: 'wikilink' },
   { id: 'table', icon: 'table', label: 'table' },

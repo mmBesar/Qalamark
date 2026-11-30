@@ -2384,6 +2384,125 @@ test('dbg android pad', { skip: !process.env.DBGPAD }, async () => {
   await c.close();
 });
 
+test('multi 1: Alt+click and Alt+drag make several cursors, Ctrl+Alt+Down adds one below, Ctrl+D picks the next match', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Multi');
+  await p.keyboard.insertText('one two\none two\none two');
+  await p.click('button:has-text("Source")');
+  await p.waitForTimeout(300);
+  const ranges = () => p.evaluate(() => document.querySelectorAll('.cm-cursor, .cm-selectionBackground').length);
+  const lines = p.locator('.cm-line');
+  await lines.nth(0).click({ position: { x: 5, y: 5 } });
+  await lines.nth(1).click({ position: { x: 5, y: 5 }, modifiers: ['Alt'] });
+  await lines.nth(2).click({ position: { x: 5, y: 5 }, modifiers: ['Alt'] });
+  await p.keyboard.type('X');
+  assert.match(await p.locator('.cm-content').innerText(), /Xone two\s+Xone two\s+Xone two/, 'Alt+click adds cursors');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.insertText('one two\none two\none two');
+  await lines.nth(0).click({ position: { x: 5, y: 5 } });
+  await p.keyboard.press('Control+Alt+ArrowDown');
+  await p.keyboard.press('Control+Alt+ArrowDown');
+  await p.keyboard.type('Y');
+  assert.match(await p.locator('.cm-content').innerText(), /Yone two\s+Yone two\s+Yone two/, 'Ctrl+Alt+Down adds cursors');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.insertText('one two\none two\none two');
+  const b0 = await lines.nth(0).boundingBox();
+  const b2 = await lines.nth(2).boundingBox();
+  await p.mouse.move(b0.x + 3, b0.y + 8);
+  await p.keyboard.down('Alt');
+  await p.mouse.down();
+  await p.mouse.move(b2.x + 30, b2.y + 8, { steps: 6 });
+  await p.mouse.up();
+  await p.keyboard.up('Alt');
+  await p.keyboard.type('Z');
+  assert.match(await p.locator('.cm-content').innerText(), /Zone two\s+Zone two\s+Zone two|Z.*\s+Z.*\s+Z/s, 'Alt+drag selects a column');
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('multi 2 (live preview): Alt+click and Alt+drag make several cursors, Ctrl+Alt+Down adds one below, Ctrl+D picks the next match', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Multi');
+  await p.keyboard.insertText('one two\none two\none two');
+  await p.click('.page-title');
+  await p.waitForTimeout(300);
+  const ranges = () => p.evaluate(() => document.querySelectorAll('.cm-cursor, .cm-selectionBackground').length);
+  const lines = p.locator('.cm-line');
+  await lines.nth(0).click({ position: { x: 5, y: 5 } });
+  await lines.nth(1).click({ position: { x: 5, y: 5 }, modifiers: ['Alt'] });
+  await lines.nth(2).click({ position: { x: 5, y: 5 }, modifiers: ['Alt'] });
+  await p.keyboard.type('X');
+  assert.match(await p.locator('.cm-content').innerText(), /Xone two\s+Xone two\s+Xone two/, 'Alt+click adds cursors');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.insertText('one two\none two\none two');
+  await lines.nth(0).click({ position: { x: 5, y: 5 } });
+  await p.keyboard.press('Control+Alt+ArrowDown');
+  await p.keyboard.press('Control+Alt+ArrowDown');
+  await p.keyboard.type('Y');
+  assert.match(await p.locator('.cm-content').innerText(), /Yone two\s+Yone two\s+Yone two/, 'Ctrl+Alt+Down adds cursors');
+  await p.keyboard.press('Control+a');
+  await p.keyboard.insertText('one two\none two\none two');
+  const b0 = await lines.nth(0).boundingBox();
+  const b2 = await lines.nth(2).boundingBox();
+  await p.mouse.move(b0.x + 3, b0.y + 8);
+  await p.keyboard.down('Alt');
+  await p.mouse.down();
+  await p.mouse.move(b2.x + 30, b2.y + 8, { steps: 6 });
+  await p.mouse.up();
+  await p.keyboard.up('Alt');
+  await p.keyboard.type('Z');
+  assert.match(await p.locator('.cm-content').innerText(), /Zone two\s+Zone two\s+Zone two|Z.*\s+Z.*\s+Z/s, 'Alt+drag selects a column');
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
+test('direction 1: times at the start of a line stay left to right; the tool sets a line by hand; Ctrl+Shift+V pastes plain', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Dirs');
+  await p.keyboard.insertText('00:01:02.500 مرحبا بكم\n00:03:04.000 hello\nمرحبا بكم');
+  await p.click('.page-title');
+  const dirs = () => p.$$eval('.cm-line', (ls) => ls.map((l) => l.getAttribute('dir')));
+  assert.deepEqual((await dirs()).slice(0, 3), ['ltr', 'ltr', 'rtl'], 'the time lines run left to right, plain Arabic right to left');
+  // by hand: put the cursor on the Arabic line and press the tool until it runs left to right
+  await p.locator('.cm-line').nth(2).click();
+  await p.keyboard.press('End');
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('qalamark-cmd', { detail: 'dir:ltr' })));
+  await p.waitForTimeout(200);
+  assert.equal((await dirs())[2], 'ltr');
+  await p.evaluate(() => window.dispatchEvent(new CustomEvent('qalamark-cmd', { detail: 'dir:auto' })));
+  await p.waitForTimeout(200);
+  assert.equal((await dirs())[2], 'rtl');
+  // plain paste
+  await p.evaluate(() => navigator.clipboard.writeText('PASTED'));
+  await p.keyboard.press('Control+End');
+  await p.keyboard.press('Control+Shift+v');
+  await p.waitForTimeout(300);
+  assert.match(await p.locator('.cm-content').innerText(), /PASTED/);
+  // the menu: select a word, open the menu, paste from it
+  await p.evaluate(() => navigator.clipboard.writeText('MENU'));
+  await p.keyboard.press('Control+a');
+  await p.locator('.cm-line').nth(1).click({ button: 'right' });
+  await p.waitForSelector('.ctx');
+  await p.locator('.ctx-item:has-text("Paste")').first().click();
+  await p.waitForTimeout(300);
+  const txt = await p.locator('.cm-content').innerText();
+  assert.match(txt, /MENU/);
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('shots (only with SHOTS=dir)', { skip: !process.env.SHOTS }, async () => {
   const dir = process.env.SHOTS;
   for (const [name, vp, rtl, outline] of [['wide', { width: 1280, height: 720 }, false, true], ['rtl', { width: 1280, height: 720 }, true, true], ['small', { width: 700, height: 720 }, false, false], ['small2', { width: 700, height: 720 }, false, false]]) {

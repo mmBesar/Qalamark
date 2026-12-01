@@ -974,6 +974,8 @@ test('round 17: pinned notes sit on top; version history restores an older text'
   await page.locator('[role=menuitem]:has-text("Version history")').click();
   await page.waitForSelector('dialog.history[open] .hist');
   // choose the snapshot whose text is the one injected above (a newer snapshot may have been added after it)
+  await page.waitForSelector('dialog.history [role=option]');
+  await page.waitForTimeout(500);
   const n = await page.locator('dialog.history [role=option]').count();
   for (let k = 0; k < n; k++) {
     await page.locator('dialog.history [role=option]').nth(k).click();

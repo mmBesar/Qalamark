@@ -2188,6 +2188,7 @@ test('layout 2: rails and panels; open notes list on top; modules move and hide 
   await p.click('.rail [data-module="files"]');
   await p.waitForSelector('.panel.start.open aside .tree', { state: 'visible' });
   // the outline lives on the other side and opens from its own rail
+  if (!(await p.locator('.tocbtn').count())) { await p.click('aside .actions button:first-child'); await p.waitForSelector('.tocbtn'); }
   await p.click('.tocbtn');
   await p.waitForSelector('.panel.end.open');
   await p.click('.tocbtn');

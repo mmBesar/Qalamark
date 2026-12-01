@@ -244,6 +244,14 @@
             </div>
           </div>
           <div class="set-card">
+            <h3>{t('splitAxisLabel')}</h3>
+            <div class="choices" role="radiogroup" aria-label={t('splitAxisLabel')}>
+              {#each [['auto', 'splitAuto'], ['cols', 'splitCols'], ['rows', 'splitRows']] as [v, k] (v)}
+                <button type="button" role="radio" aria-checked={store.s.splitAxis === v} class:on={store.s.splitAxis === v} onclick={() => store.setLayout({ splitAxis: v as 'auto' | 'cols' | 'rows' })}>{t(k as never)}</button>
+              {/each}
+            </div>
+          </div>
+          <div class="set-card">
             <div class="row"><button type="button" onclick={() => store.resetLayout()}>{t('layReset')}</button></div>
           </div>
         {:else if tab === 'text'}
@@ -276,14 +284,6 @@
     <div class="field">
       <span>{t('fontSource')}</span>
       <FontPicker value={store.s.fontSource} suggestions={["JetBrainsMono Nerd Font Mono","JetBrains Mono","Fira Code","Cascadia Code"]} placeholder={t('fontDefault')} onChange={(v) => store.setLayout({ fontSource: v })} />
-    </div>
-  </div>
-  <div class="set-card">
-    <h3>{store.t('splitDirLabel')}</h3>
-    <div class="choices" role="radiogroup" aria-label={store.t('splitDirLabel')}>
-      {#each [['auto', 'splitAuto'], ['cols', 'splitCols'], ['rows', 'splitRows']] as [v, k] (v)}
-        <button type="button" role="radio" aria-checked={store.s.splitDir === v} class:on={store.s.splitDir === v} onclick={() => store.setLayout({ splitDir: v as 'auto' | 'cols' | 'rows' })}>{store.t(k as never)}</button>
-      {/each}
     </div>
   </div>
   <div class="set-card">

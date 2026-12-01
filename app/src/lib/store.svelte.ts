@@ -84,7 +84,7 @@ interface Settings {
   /** Lines that start like a time (00:12:30.500) stay left to right, whatever comes after them. */
   stampsLtr: boolean;
   /** Split view: side by side, one above the other, or whichever fits the window. */
-  splitDir: 'auto' | 'cols' | 'rows';
+  splitAxis: 'auto' | 'cols' | 'rows';
   /** How much of the space the first page takes (0.25 – 0.75). */
   splitSize: number;
   /** Desktop: the rails, their modules and panels. */
@@ -110,7 +110,7 @@ function defaultLang(): Lang {
 }
 
 class Store {
-  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', foldArrows: onAndroid() ? 'always' : 'hover', indentGuides: true, stampsLtr: true, splitDir: 'cols', splitSize: 0.5, layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
+  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', foldArrows: onAndroid() ? 'always' : 'hover', indentGuides: true, stampsLtr: true, splitAxis: 'cols', splitSize: 0.5, layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
   /** The desktop layout is for a mouse and a roomy screen; phones and tablets keep their own. */
   desk = $state(false);
   /** A small window: the panels slide over the page instead of sitting beside it. */
@@ -202,7 +202,7 @@ class Store {
     else css.removeProperty('--source-font');
     document.documentElement.dataset.page = this.s.centerPage ? 'center' : 'side';
   }
-  setLayout(patch: Partial<Pick<Settings, 'foldArrows' | 'indentGuides' | 'stampsLtr' | 'splitDir' | 'splitSize' | 'fontSize' | 'editorWidth' | 'fontEn' | 'fontAr' | 'fontCode' | 'sideWidth' | 'sourceSize' | 'fontSource' | 'centerPage'>>) {
+  setLayout(patch: Partial<Pick<Settings, 'foldArrows' | 'indentGuides' | 'stampsLtr' | 'splitAxis' | 'splitSize' | 'fontSize' | 'editorWidth' | 'fontEn' | 'fontAr' | 'fontCode' | 'sideWidth' | 'sourceSize' | 'fontSource' | 'centerPage'>>) {
     Object.assign(this.s, patch);
     this.save();
     this.applyLayout();

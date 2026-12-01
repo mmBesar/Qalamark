@@ -83,7 +83,7 @@
   });
   const sideNote = $derived(store.splitOn ? store.notes.find((n) => n.id === store.split.id) : undefined);
   let mainW = $state(0);
-  const splitDir = $derived(store.s.splitDir === 'auto' ? (mainW >= 900 || mainW === 0 ? 'cols' : 'rows') : store.s.splitDir);
+  const splitAxis = $derived(store.s.splitAxis === 'auto' ? (mainW >= 900 || mainW === 0 ? 'cols' : 'rows') : store.s.splitAxis);
   $effect(() => { void store.currentId; void store.notes.length; store.tidySplit(); });
   let splitAt: { x: number; y: number; size: number; w: number; h: number } | null = null;
   const splitDown = (e: PointerEvent) => {
@@ -94,7 +94,7 @@
   const splitMove = (e: PointerEvent) => {
     if (!splitAt) return;
     const rtl = document.documentElement.dir === 'rtl';
-    const d = splitDir === 'cols' ? ((rtl ? -1 : 1) * (e.clientX - splitAt.x)) / splitAt.w : (e.clientY - splitAt.y) / splitAt.h;
+    const d = splitAxis === 'cols' ? ((rtl ? -1 : 1) * (e.clientX - splitAt.x)) / splitAt.w : (e.clientY - splitAt.y) / splitAt.h;
     store.s.splitSize = Math.min(0.75, Math.max(0.25, splitAt.size + d));
   };
   const splitUp = () => { if (splitAt) { splitAt = null; store.setLayout({ splitSize: store.s.splitSize }); } };
@@ -332,7 +332,7 @@
     ></button>
     {/if}
     <button class="scrim" aria-label={t('close')} onclick={() => { drawer = false; store.closeSmallPanel(); }}></button>
-    <main bind:clientWidth={mainW} class:split={store.splitOn} data-dir={splitDir}>
+    <main bind:clientWidth={mainW} class:split={store.splitOn} data-dir={splitAxis}>
       <div class="pane" class:focus={store.splitOn && store.focusSide === 'main'} style={store.splitOn ? `flex: ${store.s.splitSize} 1 0` : ''}>
         {#if !store.desk || store.s.tabsAt === 'top' || store.splitOn}<TabBar />{/if}
         {#if store.current}

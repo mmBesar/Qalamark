@@ -28,6 +28,7 @@
     { key: 'read', icon: 'note', label: t('modeRead'), run: () => cmd('mode:read') },
     { key: 'source', icon: 'code', label: t('modeSource'), run: () => cmd('mode:source') },
     ...(['sort-asc','sort-desc','reverse','unique','trim','upper','lower','title'] as const).map((o) => ({ key: 'txt-' + o, icon: 'text-align' as const, label: t(('txt' + o.split('-').map((w) => w[0]!.toUpperCase() + w.slice(1)).join('')) as never), run: () => cmd('text:' + o) })),
+    ...(store.splitOn ? [{ key: 'splitflip', icon: 'split' as const, label: t('splitFlip'), run: () => store.setLayout({ splitAxis: store.s.splitAxis === 'rows' ? 'cols' : 'rows' }) }] : []),
     ...(store.desk ? [{ key: 'split', icon: 'split' as const, label: t('splitView'), run: () => (store.splitOn ? store.closeSplit() : store.openInSide(store.currentId)) }] : []),
     ...(['auto', 'ltr', 'rtl'] as const).map((d) => ({ key: 'dir-' + d, icon: 'text-align' as const, label: t('textDirection') + ': ' + t(('dir' + d[0]!.toUpperCase() + d.slice(1)) as never), run: () => cmd('dir:' + d) })),
     { key: 'foldall', icon: 'outline', label: t('foldAll'), run: () => cmd('fold:all') },

@@ -14,6 +14,7 @@ export function tabMenu(id: string, side = false): MenuItem[] {
       { sep: true },
       { label: t('tabClose'), icon: 'close', run: () => store.closeSideTab(id) },
       { label: t('tabCloseOthers'), icon: 'close', disabled: others.length === 0, run: () => others.forEach((x) => store.closeSideTab(x)) },
+      { label: t('splitFlip'), icon: 'split', run: () => store.setLayout({ splitAxis: store.s.splitAxis === 'rows' ? 'cols' : 'rows' }) },
       { label: t('splitClose'), icon: 'close', run: () => store.closeSplit() },
     ];
   }

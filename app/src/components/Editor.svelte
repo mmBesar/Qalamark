@@ -23,6 +23,7 @@
   import { miniBlocks } from '../lib/miniview.ts';
   import PdfDialog from './PdfDialog.svelte';
   import { loadLocalImage, saveLocalImage } from '../lib/localimages.ts';
+  import { sideOf } from '../lib/layout.ts';
   import { store } from '../lib/store.svelte.ts';
   import { latinKey } from '../lib/keys.ts';
   import Properties from './Properties.svelte';
@@ -206,6 +207,8 @@
   });
   // on the desktop the contents live in a panel of the layout (when that panel is on a rail); otherwise a pane beside the page
   const outlineInPanel = $derived(!mobile && store.hasModule('outline'));
+  // the contents button sits on the same side as the contents panel
+  const tocLeft = $derived(store.desk && sideOf(store.layout, 'outline') === 'start');
   let paneW = $state(0);
   // lines that start like a time keep running left to right (a setting)
   $effect(() => {
@@ -757,7 +760,9 @@
 />
 
 <section class="editor-pane" bind:clientWidth={paneW} onfocusin={() => (store.focusSide = side ? 'side' : 'main')} onpointerdowncapture={() => (store.focusSide = side ? 'side' : 'main')} class:mobile class:hide-bars={mobile && !bars && !typing} class:typing={mobile && typing}>
+  {#snippet tocBtn()}<button class="icon tocbtn" class:on={tocOn && !mobile} aria-label={t('toc')} title="{t('toc')} · Alt+O" onclick={toggleContents}><Icon name="toc" size={18} /></button>{/snippet}
   <header class="topbar" class:narrowbar={store.desk && paneW > 0 && paneW < 880}>
+    {#if !side && tocLeft}{@render tocBtn()}{/if}
     {#if !store.desk}<button class="icon side-btn" aria-label={t('sidebar')} title="{t('sidebar')} (Ctrl+\\)" onclick={() => (matchMedia('(max-width: 760px)').matches ? onMenu() : store.toggleSide())}><Icon name="sidebar" /></button>{/if}
 
     {#if !readOnly && mode !== 'read' && mode !== 'board'}
@@ -812,7 +817,7 @@
         <button class:on={mode === 'read'} onclick={() => setMode('read')}>{t('modeRead')}</button>
         <button class:on={mode === 'source'} onclick={() => setMode('source')}>{t('modeSource')}</button>
       </div>
-      {#if !side}<button class="icon tocbtn" class:on={tocOn && !mobile} aria-label={t('toc')} title="{t('toc')} · Alt+O" onclick={toggleContents}><Icon name="toc" size={18} /></button>{/if}
+      {#if !side && !tocLeft}{@render tocBtn()}{/if}
       {#if store.desk}<button class="icon splitbtn" class:on={store.splitOn} aria-label={t('splitView')} title={t('splitView')} onclick={() => (store.splitOn ? store.closeSplit() : store.openInSide(store.currentId))}><Icon name="split" size={18} /></button>{/if}
       {#if store.mode === 'server' && note.role === 'owner'}
         <button class="icon sharebtn" aria-label={t('share')} title={t('share')} onclick={() => (sharing = true)}><Icon name="share" size={18} /></button>

@@ -2215,7 +2215,10 @@ test('split 1: open a note to the side, two panes with their own tabs, close ret
   await p.waitForSelector('main.split .pane.side .editor-pane', { timeout: 8000 });
   assert.equal(await p.locator('main .editor-pane').count(), 2, 'two editors');
   assert.equal(await p.locator('main.split').getAttribute('data-dir'), 'cols');
+  assert.equal(await p.locator('.pane.side .tabbar .tab').count(), 1, 'the second page has its own tab');
+  assert.equal(await p.locator('main > .pane:not(.side) .tabbar').count(), 1, 'and the first page keeps its strip');
   await p.locator('.pane.side .cm-content').click();
+  assert.ok(await p.locator('.pane.side.focus').count(), 'the page you are in is marked');
   await p.keyboard.type('side text');
   assert.ok((await p.locator('.pane.side .cm-content').innerText()).includes('side text'));
   assert.ok(!(await p.locator('.pane:not(.side) .cm-content').innerText()).includes('side text'), 'not mirrored');

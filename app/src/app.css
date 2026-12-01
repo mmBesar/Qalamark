@@ -2449,3 +2449,9 @@ dialog.pdf-dlg.wide { width: min(1080px, 97vw); max-width: 97vw; }
 .props-grid .pkey.dragging { opacity: 0.45; }
 .props-grid .pkey.drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
 .props-grid .pkey.drop-after { box-shadow: 0 2px 0 0 var(--accent); }
+
+main.split .pane { position: relative; }
+main.split .pane.focus::after { content: ''; position: absolute; inset-inline: 0; top: 0; height: 2px; background: var(--accent); opacity: 0.8; pointer-events: none; z-index: 3; }
+
+.prop-ghost { position: fixed; z-index: 300; transform: translate(-1.2rem, -50%) rotate(-1deg); padding: 0.45rem 0.8rem; border-radius: 10px; background: var(--bg); color: var(--ink); border: 1px solid var(--accent); box-shadow: 0 10px 28px rgba(0,0,0,0.35); font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.props-grid .pkey.dragging, .props-grid .pkey.dragging ~ * { }

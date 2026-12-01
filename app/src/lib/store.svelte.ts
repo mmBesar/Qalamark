@@ -110,7 +110,7 @@ function defaultLang(): Lang {
 }
 
 class Store {
-  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', foldArrows: onAndroid() ? 'always' : 'hover', indentGuides: true, stampsLtr: true, splitDir: 'auto', splitSize: 0.5, layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
+  s = $state<Settings>({ lang: 'en', theme: onAndroid() ? 'system' : 'auto', accent: 'default', serverUrl: '', token: '', username: '', admin: false, wantsLocal: false, welcomed: false, fontSize: 17, editorWidth: 50, fontEn: '', fontAr: '', fontCode: '', sideWidth: 304, sourceSize: 15, fontSource: '', centerPage: false, hideSide: false, tabsAt: 'side', statusAt: 'top', foldArrows: onAndroid() ? 'always' : 'hover', indentGuides: true, stampsLtr: true, splitDir: 'cols', splitSize: 0.5, layout: defaultLayout(), toolbar: [...DEFAULT_TOOLBAR], gestures: { ...DEFAULT_GESTURES }, keepAlive: true, propIcons: {}, trust: {}, allowSelfSigned: false, allowHttp: false, ...read<Partial<Settings>>(SETTINGS, { lang: defaultLang() }) });
   /** The desktop layout is for a mouse and a roomy screen; phones and tablets keep their own. */
   desk = $state(false);
   /** A small window: the panels slide over the page instead of sitting beside it. */
@@ -1479,6 +1479,21 @@ class Store {
     this.split.id = id;
     this.focusSide = 'side';
   }
+  /** Open a note in whichever page you are working in. */
+  openNote(id: string) {
+    if (this.splitOn && this.focusSide === 'side') this.openInSide(id);
+    else {
+      if (this.split.tabs.includes(id)) this.sideToMain(id);
+      else this.currentId = id;
+      this.focusSide = 'main';
+    }
+  }
+  moveSideTab(id: string, before: string | null) {
+    const rest = this.split.tabs.filter((t) => t !== id);
+    const i = before ? rest.indexOf(before) : rest.length;
+    const at = i < 0 ? rest.length : i;
+    this.split.tabs = [...rest.slice(0, at), id, ...rest.slice(at)];
+  }
   closeSideTab(id: string) {
     const at = this.split.tabs.indexOf(id);
     this.split.tabs = this.split.tabs.filter((t) => t !== id);
@@ -1500,6 +1515,16 @@ class Store {
   }
   /** The first page was pointed at a note the second page holds, or a note went away: keep the two apart and tidy. */
   tidySplit() {
+    // the first page ran out of notes: the second page becomes the only page
+    if (this.split.id && !this.currentId && this.split.tabs.length) {
+      const [first, ...rest] = this.split.tabs;
+      this.split = { tabs: [], id: null };
+      this.tabs = [...this.tabs, first!, ...rest];
+      this.saveTabs();
+      this.currentId = first!;
+      this.focusSide = 'main';
+      return;
+    }
     const known = new Set(this.notes.map((n) => n.id));
     let t = this.split.tabs.filter((id) => known.has(id) && id !== this.currentId);
     if (t.length !== this.split.tabs.length) {

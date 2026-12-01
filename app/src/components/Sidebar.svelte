@@ -123,7 +123,7 @@
   );
 
   function pick(id: string) {
-    store.currentId = id;
+    store.openNote(id);
     onPick();
   }
 

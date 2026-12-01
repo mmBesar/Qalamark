@@ -333,8 +333,8 @@
     {/if}
     <button class="scrim" aria-label={t('close')} onclick={() => { drawer = false; store.closeSmallPanel(); }}></button>
     <main bind:clientWidth={mainW} class:split={store.splitOn} data-dir={splitDir}>
-      <div class="pane" style={store.splitOn ? `flex: ${store.s.splitSize} 1 0` : ''}>
-        {#if !store.desk || store.s.tabsAt === 'top'}<TabBar />{/if}
+      <div class="pane" class:focus={store.splitOn && store.focusSide === 'main'} style={store.splitOn ? `flex: ${store.s.splitSize} 1 0` : ''}>
+        {#if !store.desk || store.s.tabsAt === 'top' || store.splitOn}<TabBar />{/if}
         {#if store.current}
           {#key store.current.id + store.mode + store.epoch}
             <Editor note={store.current} onMenu={() => (drawer = true)} />
@@ -358,19 +358,8 @@
           onpointercancel={splitUp}
           ondblclick={() => store.setLayout({ splitSize: 0.5 })}
         ></button>
-        <div class="pane side" style="flex: {1 - store.s.splitSize} 1 0">
-          <div class="tabbar sidetabs" role="tablist">
-            {#each store.split.tabs as id (id)}
-              {@const n = store.notes.find((x) => x.id === id)}
-              {#if n}
-                <div class="tab" class:on={id === store.split.id} role="presentation">
-                  <button role="tab" aria-selected={id === store.split.id} class="tab-main" onclick={() => { store.split.id = id; store.focusSide = 'side'; }} title={t('splitMoveBack')} ondblclick={() => store.sideToMain(id)}>{n.title || t('untitled')}</button>
-                  <button class="tab-x" aria-label={t('close')} onclick={() => store.closeSideTab(id)}>×</button>
-                </div>
-              {/if}
-            {/each}
-            <button class="icon" aria-label={t('splitMoveBack')} title={t('splitMoveBack')} onclick={() => store.sideToMain(store.split.id!)}>⇤</button>
-          </div>
+        <div class="pane side" class:focus={store.focusSide === 'side'} style="flex: {1 - store.s.splitSize} 1 0">
+          <TabBar side />
           {#key sideNote.id + store.mode + store.epoch}
             <Editor note={sideNote} side onMenu={() => (drawer = true)} />
           {/key}
@@ -391,6 +380,6 @@
 <Toast />
 {#if store.quickOpen}<QuickCapture />{/if}
 {#if store.palette}<Palette onSettings={() => (store.settingsOpen = true)} />{/if}
-<svelte:window ontouchstart={swStart} ontouchmove={swMove} ontouchend={swEnd} ontouchcancel={swEnd} oncontextmenu={onContext} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && ((!e.shiftKey && (latinKey(e) === 'p' || latinKey(e) === 'k')) || (e.shiftKey && latinKey(e) === 'p')) && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.palette = !store.palette; } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && latinKey(e) === 'n' && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.quickOpen = true; } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'w' && store.currentId) { e.preventDefault(); store.closeTabs([store.currentId]); } else if ((e.ctrlKey || e.metaKey) && latinKey(e) === '\\' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); if (store.desk) store.togglePanel('start'); else if (small()) drawer = !drawer; else store.toggleSide(); } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'z' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); store.toggleZen(); } else if (e.key === 'Escape' && store.desk && store.smallOpen && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { store.closeSmallPanel(); } else if (e.key === 'Escape' && drawer && small() && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { drawer = false; } else if (e.key === 'Escape' && store.zen && !store.palette) { store.zen = false; } else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); store.nextTab(e.shiftKey ? -1 : 1); } }} />
+<svelte:window ontouchstart={swStart} ontouchmove={swMove} ontouchend={swEnd} ontouchcancel={swEnd} oncontextmenu={onContext} onkeydown={(e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && ((!e.shiftKey && (latinKey(e) === 'p' || latinKey(e) === 'k')) || (e.shiftKey && latinKey(e) === 'p')) && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.palette = !store.palette; } else if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && latinKey(e) === 'n' && store.mode !== 'login' && store.mode !== 'welcome' && store.mode !== 'boot') { e.preventDefault(); store.quickOpen = true; } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'w' && (store.currentId || store.splitOn)) { e.preventDefault(); if (store.splitOn && store.focusSide === 'side' && store.split.id) store.closeSideTab(store.split.id); else if (store.currentId) store.closeTabs([store.currentId]); } else if ((e.ctrlKey || e.metaKey) && latinKey(e) === '\\' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); if (store.desk) store.togglePanel('start'); else if (small()) drawer = !drawer; else store.toggleSide(); } else if (e.altKey && !e.ctrlKey && !e.metaKey && latinKey(e) === 'z' && store.mode !== 'login' && store.mode !== 'welcome') { e.preventDefault(); store.toggleZen(); } else if (e.key === 'Escape' && store.desk && store.smallOpen && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { store.closeSmallPanel(); } else if (e.key === 'Escape' && drawer && small() && !e.defaultPrevented && !ctxmenu.open && !store.palette && !document.querySelector('dialog[open]')) { drawer = false; } else if (e.key === 'Escape' && store.zen && !store.palette) { store.zen = false; } else if (e.ctrlKey && e.key === 'Tab') { e.preventDefault(); store.nextTab(e.shiftKey ? -1 : 1); } }} />
 <DialogHost />
 <ContextMenu />

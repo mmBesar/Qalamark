@@ -74,6 +74,7 @@
   // ── arrange: drag the grip of a property (finger or mouse), or Alt+↑ / Alt+↓ on it ──
   let dragFrom = $state<number | null>(null);
   let dropAt = $state<number | null>(null);
+  let ghost = $state<{ x: number; y: number; w: number; label: string } | null>(null);
   const move = (from: number, to: number) => {
     if (to === from || to === from + 1) return;
     const next = plist.slice();
@@ -85,10 +86,14 @@
     if (readOnly) return;
     dragFrom = i;
     dropAt = i;
+    const box = document.querySelector('.props-grid')?.getBoundingClientRect();
+    const p = plist[i]!;
+    ghost = { x: e.clientX, y: e.clientY, w: box?.width ?? 240, label: p.key + (p.type === 'list' ? ': ' + p.items.join(', ') : p.text ? ': ' + p.text : '') };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
   function gripMove(e: PointerEvent) {
     if (dragFrom === null) return;
+    if (ghost) ghost = { ...ghost, x: e.clientX, y: e.clientY };
     const rows = [...document.querySelectorAll<HTMLElement>('.props-grid .pkey[data-i]')];
     let at = rows.length;
     for (const r of rows) {
@@ -100,6 +105,7 @@
   function gripUp() {
     if (dragFrom !== null && dropAt !== null) move(dragFrom, dropAt);
     dragFrom = dropAt = null;
+    ghost = null;
   }
   function gripKey(e: KeyboardEvent, i: number) {
     if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -263,6 +269,10 @@
      </div>
     {/if}
   </div>
+{/if}
+
+{#if ghost}
+  <div class="prop-ghost" aria-hidden="true" style="left:{ghost.x}px; top:{ghost.y}px; width:{Math.min(ghost.w, 420)}px">{ghost.label}</div>
 {/if}
 
 {#if sugOpen && sugs.length}

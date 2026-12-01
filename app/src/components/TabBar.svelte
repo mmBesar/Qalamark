@@ -7,50 +7,64 @@
   import { store } from '../lib/store.svelte.ts';
   import { tabMenu } from '../lib/tabmenu.ts';
 
+  let { side = false }: { side?: boolean } = $props();
   const t = store.t;
+  const ids = $derived(side ? store.split.tabs : store.tabs);
+  const active = $derived(side ? store.split.id : store.currentId);
+  const choose = (id: string) => { if (side) { store.split.id = id; store.focusSide = 'side'; } else { store.currentId = id; store.focusSide = 'main'; } };
+  const closeIt = (id: string) => (side ? store.closeSideTab(id) : store.closeTabs([id]));
+  // a tab can be dragged onto the other page's strip: it moves over
+  const take = (e: DragEvent) => {
+    e.preventDefault();
+    const id = e.dataTransfer?.getData('text/plain');
+    dragging = over = null;
+    if (!id) return;
+    if (side && store.tabs.includes(id)) store.openInSide(id);
+    else if (!side && store.split.tabs.includes(id)) store.sideToMain(id);
+  };
   const title = (id: string) => store.notes.find((n) => n.id === id)?.title ?? '…';
   let dragging = $state<string | null>(null);
   let over = $state<string | null>(null);
   let strip = $state<HTMLElement>();
 
   $effect(() => {
-    store.currentId;
+    void active;
     // keep the active tab in view
     queueMicrotask(() => strip?.querySelector('.tab.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
   });
 
   function menu(e: MouseEvent, id: string) {
     e.preventDefault();
-    ctxmenu.show(e.clientX, e.clientY, tabMenu(id));
+    ctxmenu.show(e.clientX, e.clientY, tabMenu(id, side));
   }
 </script>
 
-{#if store.tabs.length}
-  <div class="tabbar" role="tablist" bind:this={strip}>
-    {#each store.tabs as id (id)}
+{#if ids.length}
+  <div class="tabbar" class:sidebar-strip={side} role="tablist" tabindex="-1" bind:this={strip} ondragover={(e) => e.preventDefault()} ondrop={take}>
+    {#each ids as id (id)}
       <div
         class="tab"
-        class:on={id === store.currentId}
+        class:on={id === active}
         class:over={over === id && dragging !== id}
-        class:pinned={store.isPinned(id)}
+        class:pinned={!side && store.isPinned(id)}
         role="tab"
         tabindex="0"
-        aria-selected={id === store.currentId}
+        aria-selected={id === active}
         draggable="true"
         ondragstart={(e) => { dragging = id; e.dataTransfer?.setData('text/plain', id); }}
         ondragover={(e) => { e.preventDefault(); over = id; }}
         ondragleave={() => (over = null)}
-        ondrop={(e) => { e.preventDefault(); if (dragging && dragging !== id) store.moveTab(dragging, id); dragging = over = null; }}
+        ondrop={(e) => { e.preventDefault(); e.stopPropagation(); if (dragging && dragging !== id && ids.includes(dragging)) { if (side) store.moveSideTab(dragging, id); else store.moveTab(dragging, id); dragging = over = null; } else take(e); }}
         ondragend={() => (dragging = over = null)}
-        onclick={() => (store.currentId = id)}
-        onauxclick={(e) => { if (e.button === 1) { e.preventDefault(); if (!store.isPinned(id)) store.closeTabs([id]); } }}
-        onkeydown={(e) => { if (e.key === 'Enter') store.currentId = id; }}
+        onclick={() => choose(id)}
+        onauxclick={(e) => { if (e.button === 1) { e.preventDefault(); if (side || !store.isPinned(id)) closeIt(id); } }}
+        onkeydown={(e) => { if (e.key === 'Enter') choose(id); }}
         oncontextmenu={(e) => menu(e, id)}
         title={title(id)}
       >
-        {#if store.isPinned(id)}<Icon name="pin" size={12} />{/if}
+        {#if !side && store.isPinned(id)}<Icon name="pin" size={12} />{/if}
         <span class="name">{title(id)}</span>
-        {#if !store.isPinned(id)}<button class="x" aria-label={t('tabClose')} onclick={(e) => { e.stopPropagation(); store.closeTabs([id]); }}><Icon name="close" size={13} /></button>{/if}
+        {#if side || !store.isPinned(id)}<button class="x" aria-label={t('tabClose')} onclick={(e) => { e.stopPropagation(); closeIt(id); }}><Icon name="close" size={13} /></button>{/if}
       </div>
     {/each}
   </div>

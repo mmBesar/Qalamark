@@ -5,8 +5,18 @@
 import type { MenuItem } from './ctxmenu.svelte.ts';
 import { store } from './store.svelte.ts';
 
-export function tabMenu(id: string): MenuItem[] {
+export function tabMenu(id: string, side = false): MenuItem[] {
   const t = store.t;
+  if (side) {
+    const others = store.split.tabs.filter((x) => x !== id);
+    return [
+      { label: t('splitMoveBack'), icon: 'split', run: () => store.sideToMain(id) },
+      { sep: true },
+      { label: t('tabClose'), icon: 'close', run: () => store.closeSideTab(id) },
+      { label: t('tabCloseOthers'), icon: 'close', disabled: others.length === 0, run: () => others.forEach((x) => store.closeSideTab(x)) },
+      { label: t('splitClose'), icon: 'close', run: () => store.closeSplit() },
+    ];
+  }
   const i = store.tabs.indexOf(id);
   const loose = (ids: string[]) => ids.filter((x) => !store.isPinned(x));
   return [

@@ -6,7 +6,7 @@
 use crate::auth::{check_password, hash_password, new_token, token_hash, user_for_token, User};
 use crate::db::now;
 use crate::state::{Shared, Signup};
-use crate::text::{note_link_paths, retarget, rewrite_links, safe_folder, safe_name, set_title_property, valid_username, wiki_links};
+use crate::text::{note_link_paths, retarget, rewrite_links, safe_folder, safe_name, valid_username, wiki_links};
 use axum::{
     extract::{ws::{Message as WsMessage, WebSocket, WebSocketUpgrade}, Path, Query, State},
     http::StatusCode,
@@ -664,8 +664,7 @@ pub struct Rename {
     folder: Option<String>,
 }
 
-/// After a rename: links to the page in the owner's other notes follow the new name, and the
-/// renamed note's own `title:` property (if it has one) is kept the same as its file name.
+/// After a rename: links to the page in the owner's other notes follow the new name,.
 /// After a note was renamed or moved (`old_path` → `new_path`, both as "<user>/…"): links to it elsewhere follow, and its
 /// own relative links and pictures are rewritten for the folder it is in now.
 fn relink(s: &Shared, owner: &str, renamed: &str, old_path: &str, new_path: &str) {
@@ -694,12 +693,6 @@ fn relink(s: &Shared, owner: &str, renamed: &str, old_path: &str, new_path: &str
             }
             if old != new {
                 if let Some(x) = rewrite_links(&cur, &old, &new) {
-                    cur = x;
-                    changed = true;
-                }
-            }
-            if own {
-                if let Some(x) = set_title_property(&cur, &new) {
                     cur = x;
                     changed = true;
                 }

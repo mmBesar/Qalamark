@@ -2536,6 +2536,44 @@ test('direction 1: times at the start of a line stay left to right; the tool set
   await c.close();
 });
 
+test('pickers 2: a custom property can be a date, time or both; a title property never renames the file', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await freshNote(p, 'Video plan');
+  await p.keyboard.insertText('---\ntitle: My video title\n---\n\nbody');
+  await p.click('.page-title');
+  await p.waitForSelector('.props-grid input');
+  const t = await p.locator('.props-grid input').first();
+  await t.fill('Another title');
+  await t.press('Tab');
+  await p.waitForTimeout(1200);
+  assert.equal(await p.locator('.page-title').inputValue(), 'Video plan', 'the file keeps its name');
+  await p.click('.props-addbtn');
+  await p.click('.props-quick button >> text=your own');
+  await p.fill('.props-add input', 'shoot');
+  await p.locator('.props-add .selbtn').click();
+  await p.click('.sel-pop li >> text=Date and time');
+  await p.click('.props-add button[type=submit]');
+  await p.waitForSelector('.props-grid .dp');
+  assert.match(await p.locator('.props-grid .dp input').first().inputValue(), /^\d{4}-\d\d-\d\d \d\d:\d\d$/);
+  // arrange: drag the grip of the last property to the top
+  const keys = () => p.locator('.props-grid .pkey label').allTextContents();
+  assert.deepEqual(await keys(), ['title', 'shoot']);
+  const g = await p.locator('.props-grid .pgrip').nth(1).boundingBox();
+  const top = await p.locator('.props-grid .pkey').first().boundingBox();
+  await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(g.x + 2, top.y + 2, { steps: 6 });
+  await p.mouse.up();
+  await p.waitForFunction(() => document.querySelector('.props-grid .pkey label')?.textContent === 'shoot');
+  assert.deepEqual(await keys(), ['shoot', 'title']);
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('pickers 1: a date property opens a calendar that fills in the date; a time opens a clock; typing by hand still works', async () => {
   const errors = [];
   const c = await browser.newContext({ viewport: { width: 1200, height: 800 } });

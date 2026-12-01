@@ -40,7 +40,7 @@
   let picking = $state(false);
   let adding = $state(false);
   let newKey = $state('');
-  let newType = $state<PropType>('text');
+  let newType = $state<PropType | 'date' | 'time' | 'datetime'>('text');
 
   onMount(() => {
     const h = () => {
@@ -68,16 +68,54 @@
       ytext.delete(0, oldEnd);
       ytext.insert(0, target.slice(0, head));
     });
-    // The title property and the file name are one thing: changing one renames the other.
-    const titleOf = (ps: Prop[]) => ps.find((x) => x.key.toLowerCase() === 'title')?.text.trim() ?? '';
-    const was = titleOf(old?.props ?? []);
-    const now = titleOf(next);
-    if (now && now !== was) void store.renameNote(noteId, now).catch(() => {});
   }
 
   const update = (i: number, patch: Partial<Prop>) => commit(plist.map((p, k) => (k === i ? { ...p, ...patch } : p)));
+  // ── arrange: drag the grip of a property (finger or mouse), or Alt+↑ / Alt+↓ on it ──
+  let dragFrom = $state<number | null>(null);
+  let dropAt = $state<number | null>(null);
+  const move = (from: number, to: number) => {
+    if (to === from || to === from + 1) return;
+    const next = plist.slice();
+    const [it] = next.splice(from, 1);
+    next.splice(to > from ? to - 1 : to, 0, it!);
+    commit(next);
+  };
+  function gripDown(e: PointerEvent, i: number) {
+    if (readOnly) return;
+    dragFrom = i;
+    dropAt = i;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function gripMove(e: PointerEvent) {
+    if (dragFrom === null) return;
+    const rows = [...document.querySelectorAll<HTMLElement>('.props-grid .pkey[data-i]')];
+    let at = rows.length;
+    for (const r of rows) {
+      const b = r.getBoundingClientRect();
+      if (e.clientY < b.top + b.height / 2) { at = +r.dataset.i!; break; }
+    }
+    dropAt = at;
+  }
+  function gripUp() {
+    if (dragFrom !== null && dropAt !== null) move(dragFrom, dropAt);
+    dragFrom = dropAt = null;
+  }
+  function gripKey(e: KeyboardEvent, i: number) {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && i > 0) move(i, i - 1);
+    if (e.key === 'ArrowDown' && i < plist.length - 1) move(i, i + 2);
+  }
   const remove = (i: number) => commit(plist.filter((_, k) => k !== i));
-  function addProp(key: string, type: PropType, value?: string) {
+  function addProp(key: string, type: PropType | 'date' | 'time' | 'datetime', value?: string) {
+    // dates and times are stored as plain text; they start filled in, so the picker comes back every time the note is opened
+    if (type === 'date' || type === 'time' || type === 'datetime') {
+      const d = new Date(), z = (n: number) => String(n).padStart(2, '0');
+      const day = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`, hm = `${z(d.getHours())}:${z(d.getMinutes())}`;
+      value ??= type === 'date' ? day : type === 'time' ? hm : `${day} ${hm}`;
+      type = 'text';
+    }
     const k = key.trim().replace(/[:\n]/g, '');
     if (!k || plist.some((p) => p.key.toLowerCase() === k.toLowerCase())) return;
     const known = COMMON_PROPS.find((c) => c.key === k.toLowerCase());
@@ -106,7 +144,7 @@
     const cur = p.text.trim();
     return (cur && !base.includes(cur) ? [cur, ...base] : base).map((v) => ({ value: v, label: v }));
   };
-  const TYPES: Array<[string, string]> = [['text', 'typeText'], ['list', 'typeList'], ['number', 'typeNumber'], ['checkbox', 'typeCheckbox']];
+  const TYPES: Array<[string, string]> = [['text', 'typeText'], ['list', 'typeList'], ['number', 'typeNumber'], ['checkbox', 'typeCheckbox'], ['date', 'typeDate'], ['time', 'typeTime'], ['datetime', 'typeDateTime']];
 
   // ── the name list: our own, themed, and it knows what your other notes use ──
   let sugOpen = $state(false);
@@ -179,7 +217,7 @@
       {:else}
         <div class="props-grid">
           {#each plist as p, i (p.key)}
-            <span class="pkey"><button type="button" class="pico" title={t('propIcon')} aria-label={t('propIcon')} disabled={readOnly} onclick={(e) => openIcons(e, p.key)}><Icon name={iconFor(p)} size={15} /></button><label for={'p' + i}>{p.key}</label></span>
+            <span class="pkey" data-i={i} class:dragging={dragFrom === i} class:drop-before={dropAt === i && dragFrom !== null && dropAt !== dragFrom && dropAt !== dragFrom + 1} class:drop-after={dropAt === plist.length && i === plist.length - 1 && dragFrom !== null && dragFrom !== i}>{#if !readOnly && plist.length > 1}<button type="button" class="pgrip" aria-label={t('propMove')} title={t('propMove')} onpointerdown={(e) => gripDown(e, i)} onpointermove={gripMove} onpointerup={gripUp} onpointercancel={gripUp} onkeydown={(e) => gripKey(e, i)}><Icon name="grip" size={14} /></button>{/if}<button type="button" class="pico" title={t('propIcon')} aria-label={t('propIcon')} disabled={readOnly} onclick={(e) => openIcons(e, p.key)}><Icon name={iconFor(p)} size={15} /></button><label for={'p' + i}>{p.key}</label></span>
             {#if p.type === 'checkbox'}
               <span class="pcheck">
                 <input id={'p' + i} type="checkbox" checked={p.text === 'true'} disabled={readOnly} onchange={(e) => update(i, { text: e.currentTarget.checked ? 'true' : 'false' })} />

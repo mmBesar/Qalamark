@@ -53,7 +53,7 @@
 
 <dialog bind:this={dlg} onclose={onClose}>
   <form method="dialog" class="dialog-head">
-    <h2>👥 {t('share')} · {note.display || note.title}</h2>
+    <h2>👥 {t('share')} · {note.title}</h2>
     <button class="icon" aria-label={t('close')}>×</button>
   </form>
 

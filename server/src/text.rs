@@ -123,24 +123,6 @@ pub fn rewrite_links(text: &str, old: &str, new: &str) -> Option<String> {
     changed.then_some(out)
 }
 
-/// Sets the `title:` property of the note when it already has one. None when nothing changed.
-pub fn set_title_property(text: &str, new: &str) -> Option<String> {
-    let mut lines: Vec<&str> = text.split('\n').collect();
-    if lines.first().map(|l| l.trim_end()) != Some("---") {
-        return None;
-    }
-    let end = lines.iter().skip(1).position(|l| l.trim_end() == "---")? + 1;
-    let idx = (1..end).find(|&i| lines[i].starts_with("title:"))?;
-    let quoted = new.contains(|c: char| ":#[]{}'\"&*!|>%@`".contains(c));
-    let want = if quoted { format!("title: \"{}\"", new.replace('"', "\\\"")) } else { format!("title: {}", new) };
-    if lines[idx].trim_end() == want {
-        return None;
-    }
-    let owned = want;
-    lines[idx] = &owned;
-    Some(lines.join("\n"))
-}
-
 // ---- standard links between notes (twin of app/src/lib/mdlinks.ts; docs/MARKDOWN.md) ----
 
 /// An inline link or picture address found in a text: byte range of the address as written, and the address itself.
@@ -361,13 +343,6 @@ mod tests {
         assert!(rewrite_links("nothing [[x]] here", "Old", "New").is_none());
     }
 
-    #[test]
-    fn sets_title_property() {
-        assert_eq!(set_title_property("---\ntitle: A\ntags: [x]\n---\nbody", "B").unwrap(), "---\ntitle: B\ntags: [x]\n---\nbody");
-        assert!(set_title_property("---\ntags: [x]\n---\nbody", "B").is_none());
-        assert!(set_title_property("no front matter\ntitle: A", "B").is_none());
-        assert!(set_title_property("---\ntitle: B\n---", "B").is_none());
-    }
 
     #[test]
     fn usernames() {

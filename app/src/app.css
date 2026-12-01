@@ -2443,3 +2443,9 @@ dialog.pdf-dlg.wide { width: min(1080px, 97vw); max-width: 97vw; }
 
 /* indent guides: the lines are painted on the text lines themselves; the "Indent guides" setting turns them off */
 :root[data-indent-guides='off'] .cm-line { background-image: none !important; }
+
+.props-grid .pgrip { display: inline-flex; padding: 0.1rem; margin-inline-end: -0.15rem; background: none; border: 0; color: var(--muted, #888); cursor: grab; touch-action: none; opacity: 0.55; }
+.props-grid .pgrip:hover, .props-grid .pgrip:focus-visible { opacity: 1; color: var(--accent); }
+.props-grid .pkey.dragging { opacity: 0.45; }
+.props-grid .pkey.drop-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.props-grid .pkey.drop-after { box-shadow: 0 2px 0 0 var(--accent); }

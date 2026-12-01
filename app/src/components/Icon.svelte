@@ -66,6 +66,7 @@
     table: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14M15 5v14',
     tabs: 'M3 19V6h6l2 3h10v10zM3 9h8',
     'row-add': 'M3 4h18v9H3zM3 8.5h18M12 16v5M9.5 18.5h5',
+    split: 'M3 5h18v14H3zM12 5v14',
     'col-add': 'M3 3h9v18H3zM7.5 3v18M15 12h6M18 9v6',
     'row-del': 'M3 4h18v9H3zM3 8.5h18M9.5 18.5h5',
     'col-del': 'M3 3h9v18H3zM7.5 3v18M15 12h6',

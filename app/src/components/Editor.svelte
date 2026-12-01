@@ -40,7 +40,7 @@
   import Sheet from './Sheet.svelte';
   import ShareDialog from './ShareDialog.svelte';
 
-  let { note, onMenu }: { note: NoteMeta; onMenu: () => void } = $props();
+  let { note, onMenu, side = false }: { note: NoteMeta; onMenu: () => void; side?: boolean } = $props();
   const t = store.t;
 
   let host: HTMLDivElement;
@@ -191,6 +191,7 @@
   $effect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || latinKey(e) !== 'a') return;
+      if ((store.focusSide === 'side') !== side) return;
       if (!editorReady || mode === 'board') return;
       const t = e.target as HTMLElement | null;
       if (t?.closest?.('input, textarea, select, dialog, [contenteditable="true"]:not(.cm-content)')) return;
@@ -215,13 +216,14 @@
   const toggleContents = () => { if (mobile) store.sheet = 'toc'; else if (outlineInPanel) store.clickModule('outline'); else setToc(!showToc); };
   $effect(() => {
     if (!editorReady || !liveText) return;
+    if (side) return; // the contents panel follows the main page
     store.outline = { view: editor.view, ytext: liveText, title: note.title, readOnly };
     return () => { store.outline = null; };
   });
   let showToc = $state((() => { try { return localStorage.getItem('qm.toc') === '1'; } catch { return false; } })());
   let tocTick = $state(0);
   const tocOn = $derived(outlineInPanel ? (store.panelOpen(store.layout.start.includes('outline') ? 'start' : 'end') && store.panelModule(store.layout.start.includes('outline') ? 'start' : 'end') === 'outline') : showToc);
-  const bump = () => { tocTick++; store.outlineTick++; };
+  const bump = () => { tocTick++; if (!side) store.outlineTick++; };
   const setToc = (on: boolean) => {
     showToc = on;
     try { localStorage.setItem('qm.toc', on ? '1' : '0'); } catch { /* fine */ }
@@ -375,7 +377,7 @@
       hint: '',
       base: {
         rows: () => store.baseRows(),
-        open: (id) => (store.currentId = id),
+        open: (id) => (side ? store.openInSide(id) : (store.currentId = id)),
         setProp: (id, key, type, text) => store.setNoteProp(id, key, type, text),
         canEdit: (id) => !readOnly && store.canEditRow(id),
         labels: () => ({
@@ -457,6 +459,7 @@
     host.addEventListener('qalamark-help', () => (help = true));
     store.touchRecent(note.id);
     const onCmd = (e: Event) => {
+      if ((store.focusSide === 'side') !== side) return; // commands go to the page that has the focus
       const c = (e as CustomEvent<string>).detail;
       if (c.startsWith('mode:')) setMode(c.slice(5) as ViewMode);
       else if (c === 'outline') toggleContents();
@@ -753,7 +756,7 @@
   onkeydown={(e) => { if (e.key === 'Escape') menu = false; else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyB' && viewNote) { e.preventDefault(); setMode(mode === 'board' ? 'live' : 'board'); } else if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyO') { e.preventDefault(); toggleContents(); } }}
 />
 
-<section class="editor-pane" bind:clientWidth={paneW} class:mobile class:hide-bars={mobile && !bars && !typing} class:typing={mobile && typing}>
+<section class="editor-pane" bind:clientWidth={paneW} onfocusin={() => (store.focusSide = side ? 'side' : 'main')} onpointerdowncapture={() => (store.focusSide = side ? 'side' : 'main')} class:mobile class:hide-bars={mobile && !bars && !typing} class:typing={mobile && typing}>
   <header class="topbar" class:narrowbar={store.desk && paneW > 0 && paneW < 880}>
     {#if !store.desk}<button class="icon side-btn" aria-label={t('sidebar')} title="{t('sidebar')} (Ctrl+\\)" onclick={() => (matchMedia('(max-width: 760px)').matches ? onMenu() : store.toggleSide())}><Icon name="sidebar" /></button>{/if}
 
@@ -809,7 +812,8 @@
         <button class:on={mode === 'read'} onclick={() => setMode('read')}>{t('modeRead')}</button>
         <button class:on={mode === 'source'} onclick={() => setMode('source')}>{t('modeSource')}</button>
       </div>
-      <button class="icon tocbtn" class:on={tocOn && !mobile} aria-label={t('toc')} title="{t('toc')} · Alt+O" onclick={toggleContents}><Icon name="toc" size={18} /></button>
+      {#if !side}<button class="icon tocbtn" class:on={tocOn && !mobile} aria-label={t('toc')} title="{t('toc')} · Alt+O" onclick={toggleContents}><Icon name="toc" size={18} /></button>{/if}
+      {#if store.desk}<button class="icon splitbtn" class:on={store.splitOn} aria-label={t('splitView')} title={t('splitView')} onclick={() => (store.splitOn ? store.closeSplit() : store.openInSide(store.currentId))}><Icon name="split" size={18} /></button>{/if}
       {#if store.mode === 'server' && note.role === 'owner'}
         <button class="icon sharebtn" aria-label={t('share')} title={t('share')} onclick={() => (sharing = true)}><Icon name="share" size={18} /></button>
       {/if}

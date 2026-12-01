@@ -1893,6 +1893,19 @@ html[data-page='center'] .page-title { margin-inline: auto; }
 main { display: flex; flex-direction: column; overflow: hidden; }
 main > .tabbar { flex: none; }
 main > .editor-pane, main > .empty { flex: 1; min-height: 0; }
+main { flex-direction: row; }
+main .pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
+main .pane > .tabbar { flex: none; }
+main .pane > .editor-pane, main .pane > .empty { flex: 1; min-height: 0; }
+main.split[data-dir='rows'] { flex-direction: column; }
+.split-grip { flex: none; border: 0; padding: 0; background: var(--border, #8884); cursor: col-resize; width: 5px; touch-action: none; }
+.split-grip:hover, .split-grip:active { background: var(--accent); }
+main[data-dir='rows'] .split-grip { width: auto; height: 5px; cursor: row-resize; }
+.sidetabs { display: flex; align-items: center; gap: 2px; padding: 4px 6px; overflow-x: auto; }
+.sidetabs .tab { display: flex; align-items: center; border-radius: 6px; }
+.sidetabs .tab.on { background: var(--surface0, #8882); }
+.sidetabs .tab button { background: none; border: 0; color: inherit; padding: 4px 8px; cursor: pointer; }
+.splitbtn.on { color: var(--accent); }
 .ctl .modebtn { display: none; }
 @media (pointer: coarse) and (max-width: 760px) {
   .ctl .modebtn { display: inline-flex; }
@@ -1909,7 +1922,7 @@ aside footer .who .uname { overflow: hidden; text-overflow: ellipsis; white-spac
 /* focus mode: just the page; the top row fades in when the pointer goes to the top edge */
 .shell.zen { grid-template-columns: 1fr; }
 .shell.zen > aside, .shell.zen > .resizer { display: none; }
-.shell.zen main > .tabbar, .shell.zen .statusbar { display: none; }
+.shell.zen main .tabbar, .shell.zen .statusbar { display: none; }
 .shell.zen .topbar { opacity: 0; transition: opacity 0.25s; }
 .shell.zen .topbar:hover, .shell.zen .topbar:focus-within { opacity: 1; }
 

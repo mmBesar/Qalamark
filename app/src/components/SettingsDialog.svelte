@@ -279,6 +279,14 @@
     </div>
   </div>
   <div class="set-card">
+    <h3>{store.t('splitDirLabel')}</h3>
+    <div class="choices" role="radiogroup" aria-label={store.t('splitDirLabel')}>
+      {#each [['auto', 'splitAuto'], ['cols', 'splitCols'], ['rows', 'splitRows']] as [v, k] (v)}
+        <button type="button" role="radio" aria-checked={store.s.splitDir === v} class:on={store.s.splitDir === v} onclick={() => store.setLayout({ splitDir: v as 'auto' | 'cols' | 'rows' })}>{store.t(k as never)}</button>
+      {/each}
+    </div>
+  </div>
+  <div class="set-card">
     <label class="switch-row"><input type="checkbox" checked={store.s.stampsLtr} onchange={(e) => store.setLayout({ stampsLtr: e.currentTarget.checked })} /> {store.t('stampsLtr')}</label>
   </div>
   <div class="set-card">

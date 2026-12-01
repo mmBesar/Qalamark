@@ -81,6 +81,23 @@
     while (pushed < layers) history.pushState({ qm: ++pushed }, '');
     while (pushed > layers) { pushed--; skip++; history.back(); }
   });
+  const sideNote = $derived(store.splitOn ? store.notes.find((n) => n.id === store.split.id) : undefined);
+  let mainW = $state(0);
+  const splitDir = $derived(store.s.splitDir === 'auto' ? (mainW >= 900 || mainW === 0 ? 'cols' : 'rows') : store.s.splitDir);
+  $effect(() => { void store.currentId; void store.notes.length; store.tidySplit(); });
+  let splitAt: { x: number; y: number; size: number; w: number; h: number } | null = null;
+  const splitDown = (e: PointerEvent) => {
+    const r = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
+    splitAt = { x: e.clientX, y: e.clientY, size: store.s.splitSize, w: r.width, h: r.height };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const splitMove = (e: PointerEvent) => {
+    if (!splitAt) return;
+    const rtl = document.documentElement.dir === 'rtl';
+    const d = splitDir === 'cols' ? ((rtl ? -1 : 1) * (e.clientX - splitAt.x)) / splitAt.w : (e.clientY - splitAt.y) / splitAt.h;
+    store.s.splitSize = Math.min(0.75, Math.max(0.25, splitAt.size + d));
+  };
+  const splitUp = () => { if (splitAt) { splitAt = null; store.setLayout({ splitSize: store.s.splitSize }); } };
   $effect(() => { if (!store.settingsOpen) store.settingsPage = false; });
   onMount(() => {
     const onPop = () => {
@@ -225,7 +242,7 @@
   }
   // the desktop panels: drag the inner edge to change a width (double-click resets it)
   let gripping = $state<Side | null>(null);
-  function gripMove(e: PointerEvent, side: Side) {
+  function panelMove(e: PointerEvent, side: Side) {
     if (gripping !== side) return;
     const r = (e.currentTarget as HTMLElement).parentElement!.getBoundingClientRect();
     const rtlNow = document.documentElement.dir === 'rtl';
@@ -289,7 +306,7 @@
           aria-label="Resize"
           tabindex="-1"
           onpointerdown={(e) => { gripping = side; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
-          onpointermove={(e) => gripMove(e, side)}
+          onpointermove={(e) => panelMove(e, side)}
           onpointerup={() => (gripping = null)}
           onpointercancel={() => (gripping = null)}
           ondblclick={() => store.setPanelWidth(side, side === 'start' ? 304 : 300)}
@@ -315,18 +332,48 @@
     ></button>
     {/if}
     <button class="scrim" aria-label={t('close')} onclick={() => { drawer = false; store.closeSmallPanel(); }}></button>
-    <main>
-      {#if !store.desk || store.s.tabsAt === 'top'}<TabBar />{/if}
-      {#if store.current}
-        {#key store.current.id + store.mode + store.epoch}
-          <Editor note={store.current} onMenu={() => (drawer = true)} />
-        {/key}
-      {:else}
-        <div class="empty">
-          <button class="icon menu-btn" aria-label={t('menu')} onclick={() => (drawer = true)}>☰</button>
-          <img src="./icon.svg" alt="" width="64" height="64" />
-          <p>{t('pickNote')}</p>
-          <button class="primary" onclick={() => store.createNote()}>{t('newNote')}</button>
+    <main bind:clientWidth={mainW} class:split={store.splitOn} data-dir={splitDir}>
+      <div class="pane" style={store.splitOn ? `flex: ${store.s.splitSize} 1 0` : ''}>
+        {#if !store.desk || store.s.tabsAt === 'top'}<TabBar />{/if}
+        {#if store.current}
+          {#key store.current.id + store.mode + store.epoch}
+            <Editor note={store.current} onMenu={() => (drawer = true)} />
+          {/key}
+        {:else}
+          <div class="empty">
+            <button class="icon menu-btn" aria-label={t('menu')} onclick={() => (drawer = true)}>☰</button>
+            <img src="./icon.svg" alt="" width="64" height="64" />
+            <p>{t('pickNote')}</p>
+            <button class="primary" onclick={() => store.createNote()}>{t('newNote')}</button>
+          </div>
+        {/if}
+      </div>
+      {#if store.splitOn && sideNote}
+        <button
+          class="split-grip"
+          aria-label={t('splitView')}
+          onpointerdown={splitDown}
+          onpointermove={splitMove}
+          onpointerup={splitUp}
+          onpointercancel={splitUp}
+          ondblclick={() => store.setLayout({ splitSize: 0.5 })}
+        ></button>
+        <div class="pane side" style="flex: {1 - store.s.splitSize} 1 0">
+          <div class="tabbar sidetabs" role="tablist">
+            {#each store.split.tabs as id (id)}
+              {@const n = store.notes.find((x) => x.id === id)}
+              {#if n}
+                <div class="tab" class:on={id === store.split.id} role="presentation">
+                  <button role="tab" aria-selected={id === store.split.id} class="tab-main" onclick={() => { store.split.id = id; store.focusSide = 'side'; }} title={t('splitMoveBack')} ondblclick={() => store.sideToMain(id)}>{n.title || t('untitled')}</button>
+                  <button class="tab-x" aria-label={t('close')} onclick={() => store.closeSideTab(id)}>×</button>
+                </div>
+              {/if}
+            {/each}
+            <button class="icon" aria-label={t('splitMoveBack')} title={t('splitMoveBack')} onclick={() => store.sideToMain(store.split.id!)}>⇤</button>
+          </div>
+          {#key sideNote.id + store.mode + store.epoch}
+            <Editor note={sideNote} side onMenu={() => (drawer = true)} />
+          {/key}
         </div>
       {/if}
     </main>

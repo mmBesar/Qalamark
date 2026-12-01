@@ -2203,6 +2203,29 @@ test('layout 2: rails and panels; open notes list on top; modules move and hide 
   await c.close();
 });
 
+test('split 1: open a note to the side, two panes with their own tabs, close returns it', async () => {
+  const errors = [];
+  const c = await browser.newContext({ viewport: { width: 1400, height: 800 } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(String(e)));
+  await signIn(p, 'alice', 'alice-password');
+  await p.waitForSelector('.shell.desk');
+  for (let i = 0; i < 2; i++) { await p.click('aside .actions button:first-child'); await p.waitForSelector('.cm-content'); await p.waitForTimeout(300); }
+  await p.click('.splitbtn');
+  await p.waitForSelector('main.split .pane.side .editor-pane', { timeout: 8000 });
+  assert.equal(await p.locator('main .editor-pane').count(), 2, 'two editors');
+  assert.equal(await p.locator('main.split').getAttribute('data-dir'), 'cols');
+  await p.locator('.pane.side .cm-content').click();
+  await p.keyboard.type('side text');
+  assert.ok((await p.locator('.pane.side .cm-content').innerText()).includes('side text'));
+  assert.ok(!(await p.locator('.pane:not(.side) .cm-content').innerText()).includes('side text'), 'not mirrored');
+  await p.locator('.pane.side .editor-pane .splitbtn').click();
+  await p.waitForFunction(() => !document.querySelector('main.split'));
+  assert.equal(await p.locator('main .editor-pane').count(), 1);
+  assert.deepEqual(errors, []);
+  await c.close();
+});
+
 test('tabs 1: pin a tab; quick note adds a dated line to Quick notes', async () => {
   const errors = [];
   const page = await newPage(errors);

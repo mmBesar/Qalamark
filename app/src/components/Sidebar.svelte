@@ -201,6 +201,7 @@
 
   const noteMenu = (n: NoteMeta): MenuItem[] => [
     { label: t('openNote'), icon: 'note', run: () => pick(n.id) },
+    ...(store.desk ? [{ label: t('splitOpenSide'), icon: 'split', disabled: store.tabs.length < 2 && n.id === store.currentId, run: () => store.openInSide(n.id) }] : []),
     { sep: true },
     ...(mine(n) ? [{ label: t('rename'), icon: 'edit', run: () => ask(t('rename'), n.title, (v) => store.renameNote(n.id, v)) }] : []),
     { label: store.pins.includes(n.id) ? t('unpinNote') : t('pinNote'), icon: 'pin', run: () => store.togglePin(n.id) },

@@ -11,6 +11,7 @@ export function tabMenu(id: string): MenuItem[] {
   const loose = (ids: string[]) => ids.filter((x) => !store.isPinned(x));
   return [
     { label: store.isPinned(id) ? t('tabUnpin') : t('tabPin'), icon: 'pin', run: () => store.pinTab(id, !store.isPinned(id)) },
+    { label: t('splitOpenSide'), icon: 'split', disabled: !store.desk || (store.tabs.length < 2 && id === store.currentId), run: () => store.openInSide(id) },
     { sep: true },
     { label: t('tabClose'), icon: 'close', disabled: store.isPinned(id), run: () => store.closeTabs([id]) },
     { label: t('tabCloseOthers'), icon: 'close', disabled: loose(store.tabs.filter((x) => x !== id)).length === 0, run: () => { store.currentId = id; store.closeTabs(loose(store.tabs.filter((x) => x !== id))); } },

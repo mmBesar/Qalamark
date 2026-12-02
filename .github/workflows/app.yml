@@ -10,12 +10,14 @@ on:
       - 'app/**'
       - 'packages/tables/**'
       - 'server/**'
+      - 'e2e/**'
       - '.github/workflows/app.yml'
   pull_request:
     paths:
       - 'app/**'
       - 'packages/tables/**'
       - 'server/**'
+      - 'e2e/**'
       - '.github/workflows/app.yml'
   workflow_dispatch:
 

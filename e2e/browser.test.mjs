@@ -963,7 +963,8 @@ test('round 17: pinned notes sit on top; version history restores an older text'
   await page.locator('.ctxmenu button:has-text("Pin to top"), [role=menu] button:has-text("Pin to top")').first().click();
   await page.waitForSelector('aside .pinned .pinrow');
   assert.equal(await page.locator('aside .pinned .pinrow').count(), 1);
-  // a forced snapshot of the first text, then change the note
+  // a forced snapshot of the first text, then change the note (wait until the app has taken its own first snapshot)
+  await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('qm.hist.')), null, { timeout: 60000 });
   await page.evaluate(() => {
     const id = Object.keys(localStorage).find((k) => k.startsWith('qm.hist.'));
     const arr = JSON.parse(localStorage.getItem(id) || '[]');

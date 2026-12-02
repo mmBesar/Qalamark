@@ -964,9 +964,9 @@ test('round 17: pinned notes sit on top; version history restores an older text'
   await page.waitForSelector('aside .pinned .pinrow');
   assert.equal(await page.locator('aside .pinned .pinrow').count(), 1);
   // a forced snapshot of the first text, then change the note (wait until the app has taken its own first snapshot)
-  await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('qm.hist.')), null, { timeout: 60000 });
+  await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith('qm.hist.') && localStorage.getItem(k).includes('first version text')), null, { timeout: 60000 });
   await page.evaluate(() => {
-    const id = Object.keys(localStorage).find((k) => k.startsWith('qm.hist.'));
+    const id = Object.keys(localStorage).find((k) => k.startsWith('qm.hist.') && localStorage.getItem(k).includes('first version text'));
     const arr = JSON.parse(localStorage.getItem(id) || '[]');
     arr.push({ t: Date.now() - 600000, text: '# Pin me\n\nOLD text from before' });
     localStorage.setItem(id, JSON.stringify(arr));
@@ -983,7 +983,16 @@ test('round 17: pinned notes sit on top; version history restores an older text'
     if ((await page.locator('dialog.history pre').innerText()).includes('OLD text')) break;
   }
   await page.locator('dialog.history button.primary').click();
-  await page.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('OLD text'));
+  try {
+    await page.waitForFunction(() => document.querySelector('.cm-content')?.textContent.includes('OLD text'), null, { timeout: 15000 });
+  } catch (e) {
+    const dbg = await page.evaluate(() => ({
+      editor: document.querySelector('.cm-content')?.textContent,
+      dialogOpen: !!document.querySelector('dialog.history[open]'),
+      keys: Object.keys(localStorage).filter((k) => k.startsWith('qm.hist.')).map((k) => [k, localStorage.getItem(k).slice(0, 400)]),
+    }));
+    throw new Error('restore did not show the old text: ' + JSON.stringify(dbg));
+  }
   assert.deepEqual(errors, []);
 });
 
